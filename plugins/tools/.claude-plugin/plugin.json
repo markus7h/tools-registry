@@ -1,7 +1,7 @@
 {
   "name": "tools",
   "description": "tools-registry Script-Runner (stdio, Secret über ai-rem run aus mykeyvault) + Skill tools-registry (Tool-Katalog als Trigger)",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": { "name": "Markus" },
   "userConfig": {
     "registry_url": { "type": "string", "title": "TOOLS_REGISTRY_URL", "description": "URL des Registry-Servers" }
