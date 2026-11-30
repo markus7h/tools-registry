@@ -1,0 +1,35 @@
+name: tools_hook_install
+description: >
+  Installiert/aktualisiert lokale Client-Assets (Agents, Skills und Hooks) für
+  Claude Code und opencode aus der tools-registry-Registry. Agents ->
+  ~/.claude/agents/<name>.md, Skills -> ~/.claude/skills/<name>/, Hooks ->
+  ~/.claude/hooks/ (tool-discovery.sh an stabilen Pfad) plus das
+  opencode-Pendant assets/hooks/tool-discovery.ts ->
+  ~/.config/opencode/plugin/tool-discovery.ts. mode=check zeigt nur Abweichungen,
+  mode=apply schreibt die Dateien. kind filtert auf agents, skills oder hooks
+  (default all). Der Claude-Hook wird nur deployt, nicht in settings.json
+  registriert - fehlt der Eintrag, gibt der Lauf einen AKTION-ERFORDERLICH-Block
+  aus (registration_pending). Das opencode-Plugin braucht keine Registrierung,
+  opencode lädt den Plugin-Ordner selbst. So lassen sich die hauseigenen Assets
+  auf jedem System ohne manuelles Kopieren ausrollen.
+exec: ./run.sh
+inputs:
+  mode:
+    type: string
+    description: "check (nur Diff anzeigen, default) oder apply (Dateien schreiben/aktualisieren)"
+    required: false
+  kind:
+    type: string
+    description: "all (default), agents, skills oder hooks - schraenkt ein, was ausgeliefert wird"
+    required: false
+outputs:
+  changed:
+    type: boolean
+    description: Ob Dateien abweichen (check) bzw. geschrieben wurden (apply).
+  applied:
+    type: boolean
+    description: Ob im apply-Modus geschrieben wurde.
+  registration_pending:
+    type: boolean
+    description: Hook deployt, aber noch nicht in settings.json registriert (manueller Schritt offen).
+ai_rem_entity: tool_tools_hook_install

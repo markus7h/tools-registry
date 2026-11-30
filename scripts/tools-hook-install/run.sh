@@ -6,10 +6,14 @@ set -euo pipefail
 MODE="${INPUT_MODE:-check}"
 KIND="${INPUT_KIND:-all}"
 ASSETS="$(dirname "$0")/assets"
-HOOKS_SRC="$(cd "$(dirname "$0")/../.." && pwd)/hooks"
+# Hooks liegen MIT in assets/ (nicht im Repo-Root): ongerufen aus der Registry
+# läuft dieses Script aus dem Plugin-Cache, und dort gibt es keinen Repo-Root
+# oberhalb — ein ../../hooks wäre still leer (der Hook war deshalb nie deployed).
+HOOKS_SRC="$ASSETS/hooks"
 AGENTS_DST="$HOME/.claude/agents"
 SKILLS_DST="$HOME/.claude/skills"
 HOOKS_DST="$HOME/.claude/hooks"
+OPENCODE_PLUGIN_DST="$HOME/.config/opencode/plugin"
 SETTINGS="$HOME/.claude/settings.json"
 REPORT="${TOOLS_RUN_DIR}/report.txt"
 
@@ -51,13 +55,21 @@ if want skills && [[ -d "$ASSETS/skills" ]]; then
   done < <(find "$ASSETS/skills" -type f -print0)
 fi
 
-# Hooks: Quelle ist der Repo-Root (kanonisch), nicht assets/ — kein Duplikat/Drift.
-if want hooks && [[ -f "$HOOKS_SRC/tool-discovery.sh" ]]; then
-  process_file "$HOOKS_SRC/tool-discovery.sh" "$HOOKS_DST/tool-discovery.sh" "hooks/tool-discovery.sh"
-  [[ "$MODE" == "apply" ]] && chmod +x "$HOOKS_DST/tool-discovery.sh"
-  # Datei allein reicht nicht — der Hook muss in settings.json registriert sein.
-  if ! grep -q "tool-discovery.sh" "$SETTINGS" 2>/dev/null; then
-    registration_pending=true
+# Hooks: beide Clients aus assets/hooks, Ziel ist jeweils ein stabiler Pfad.
+if want hooks; then
+  # Claude Code: Datei + Registrierung in settings.json.
+  if [[ -f "$HOOKS_SRC/tool-discovery.sh" ]]; then
+    process_file "$HOOKS_SRC/tool-discovery.sh" "$HOOKS_DST/tool-discovery.sh" "hooks/tool-discovery.sh"
+    [[ "$MODE" == "apply" ]] && chmod +x "$HOOKS_DST/tool-discovery.sh"
+    # Datei allein reicht nicht — der Hook muss in settings.json registriert sein.
+    if ! grep -q "tool-discovery.sh" "$SETTINGS" 2>/dev/null; then
+      registration_pending=true
+    fi
+  fi
+  # opencode: die Datei in ~/.config/opencode/plugin/ IST die Registrierung —
+  # opencode lädt den Ordner automatisch, kein Config-Eintrag und kein Neustart.
+  if [[ -f "$HOOKS_SRC/tool-discovery.ts" ]]; then
+    process_file "$HOOKS_SRC/tool-discovery.ts" "$OPENCODE_PLUGIN_DST/tool-discovery.ts" "plugin/tool-discovery.ts"
   fi
 fi
 
@@ -71,10 +83,11 @@ cat > "${TOOLS_RUN_DIR}/outputs.json" << EOF
 }
 EOF
 
-echo "dotclaude-install (mode=$MODE, kind=$KIND)"
+echo "tools-hook-install (mode=$MODE, kind=$KIND)"
 echo "  agents -> $AGENTS_DST"
 echo "  skills -> $SKILLS_DST"
 echo "  hooks  -> $HOOKS_DST"
+echo "  plugin -> $OPENCODE_PLUGIN_DST (opencode, wird automatisch geladen)"
 cat "$REPORT"
 if [[ "$MODE" != "apply" && "$changed" == "true" ]]; then
   echo "Hinweis: mode=apply ausfuehren, um die Aenderungen zu schreiben."

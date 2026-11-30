@@ -134,12 +134,17 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 > Signatur ist bewusst nicht implementiert — Upgrade-Pfad, falls die Registry je außerhalb des
 > LAN läuft.)
 
-## Discovery-Hook (UserPromptSubmit)
+## Discovery-Hook (Claude Code und opencode)
 
-`hooks/tool-discovery.sh` (Python) ist ein Claude-Code-`UserPromptSubmit`-Hook. Er
-schickt den Prompt an den ai-rem-`/discover`-Endpoint und injiziert dessen Antwort als
-Kontext, damit Claude passende Tools/Playbooks nutzt statt Eigenlösungen zu bauen:
+`scripts/tools-hook-install/assets/hooks/tool-discovery.sh` (Python,
+Claude-Code-`UserPromptSubmit`) und `…/tool-discovery.ts` (opencode-Plugin) sind zwei
+dünne Clients desselben Verfahrens: sie schicken den Prompt an den
+ai-rem-`/discover`-Endpoint und injizieren dessen Antwort als Kontext, damit passende
+Tools/Playbooks genutzt werden statt Eigenlösungen zu bauen:
 
+- **`<tools-first>`** — die Kernregel *Registry vor Eigenbau*. Kommt in **jedem** Prompt
+  (opencode: jedem Model-Call), auch ohne Treffer: kein Keyword-Treffer heisst nicht
+  «kein Tool».
 - **`<routines>`** — gepinnte Meta-Regeln aus ai-rem (unabhängig vom Keyword-Match).
   Beim **ersten** Prompt einer Session und danach alle `ROUTINES_EVERY` (10) Prompts —
   bei jedem Prompt waren sie ~1.800 Zeichen Wiederholung, über eine 20-Prompt-Session
@@ -150,8 +155,13 @@ Kontext, damit Claude passende Tools/Playbooks nutzt statt Eigenlösungen zu bau
   je höchstens `MAX_HITS` (5) Einträge, Summaries auf `SUMMARY_LEN` (120) Zeichen gekürzt.
 - **`<active-context>` / `<context-uncertain>`** — der aufgelöste privat/work-Kontext.
 
-Endpoint + Bearer-Token werden aus `AI_REM_ENDPOINT` bzw. `~/.claude.json`
-(`mcpServers.ai-rem`) abgeleitet. Der **privat/work-Kontext** wird hybrid bestimmt:
+Endpoint + Bearer-Token kommen aus der **ai-rem-Client-Konfiguration**
+(`~/.config/ai-rem/client.json` + `keyring/device-token`) — dieselbe Quelle wie die
+ai-rem-CLI. `~/.claude.json` ist Legacy-Fallback, `AI_REM_DISCOVER_URL`,
+`AI_REM_ENDPOINT` und `AI_REM_TOKEN` übergreifen. (Wer nur `~/.claude.json` liest,
+hängt auf Systemen ohne ai-rem-Eintrag einen Hook ab, der ins Leere läuft.)
+
+Der **privat/work-Kontext** wird hybrid bestimmt:
 
 1. Override `~/.claude/.active-context` (Inhalt `work` oder `private`) — höchste Priorität.
 2. sonst `cwd` gegen `~/.claude/context-map.json` (Pfad-Präfixe → Kontext, längster Treffer gewinnt).
@@ -163,14 +173,35 @@ Endpoint + Bearer-Token werden aus `AI_REM_ENDPOINT` bzw. `~/.claude.json`
 { "work": ["/pfad/zu/work-root"], "private": ["/Users/<user>", "/pfad/zu/privat-root"] }
 ```
 
-Der Hook ist fail-silent (nie `exit != 0`) — bei Fehler/leerem Prompt/kein Treffer
-bleibt er still und blockiert den Prompt nie.
+Beide Hooks sind fail-silent: Netzfehler, leerer Prompt und Ausnahmen bleiben still und
+blockieren den Prompt nie. **Fehlt aber die ai-rem-Konfiguration**, ist der Hook
+dauerhaft inaktiv — dann kommt `<tools-discovery-inaktiv>` in den Kontext (opencode:
+einmal pro Session). Ein stiller Hook fällt nämlich nie auf: der Claude-Hook lief so
+monatelang ins Leere.
+
+Der opencode-Teil nutzt zwei Hooks, weil opencode beides trennt —
+`session.hook("prompt")` liefert Prompt-Text und Session-ID bei der Admission (hier
+läuft der `/discover`-Roundtrip, Ergebnis pro Session gecacht), `session.hook("context")`
+setzt den Block in `event.system`: nur in den Model-Call, nichts davon landet in der
+Session-History (ein `prompt`-Hook würde den Text in die persistierte User-Nachricht
+schreiben).
 
 ### Ausrollen & Registrieren
 
-`dotclaude_install` (kind `hooks` oder `all`, `mode=apply`) kopiert `tool-discovery.sh`
-an den **stabilen Pfad** `~/.claude/hooks/tool-discovery.sh` — so hängt `settings.json`
-nicht mehr am Repo-Checkout-Pfad (`/Volumes` vs `/home`, Repo-Umbenennungen).
+`tools_hook_install` (kind `hooks` oder `all`, `mode=apply`) kopiert `tool-discovery.sh`
+an den **stabilen Pfad** `~/.claude/hooks/tool-discovery.sh` und das opencode-Pendant
+nach `~/.config/opencode/plugin/tool-discovery.ts` — so hängt `settings.json` nicht mehr
+am Repo-Checkout-Pfad (`/Volumes` vs `/home`, Repo-Umbenennungen).
+
+Die Quelldateien dafür liegen in `assets/hooks/` (wie agents und skills), nicht im
+Repo-Root: aus der Registry läuft das Script aus dem Plugin-Cache, wo es keinen
+Repo-Root oberhalb gibt — ein `../../hooks` wäre dort still leer, und der Lauf meldete
+`changed:false`, ohne irgendetwas verglichen zu haben.
+
+**opencode braucht keine Registrierung** — `~/.config/opencode/plugin/` wird
+automatisch geladen, kein Config-Eintrag und kein Neustart. Prüfen:
+`opencode run "welches Tool wandelt markdown in ein pdf?"` nennt `tool_md_to_pdf`,
+dann injiziert der Hook.
 
 Die **Registrierung** in `~/.claude/settings.json` unter `hooks.UserPromptSubmit` bleibt
 ein einmaliger manueller Schritt (der Installer editiert bewusst keine fremden Hook-Arrays).
