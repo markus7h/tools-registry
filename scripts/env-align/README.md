@@ -44,7 +44,7 @@ neue Hook-Zahl.
 
 `hooks`-Block in `settings.json`, Permissions, Env, Skills/Agents. Dafür:
 - `settings_sync` — settings.json gegen `settings-template.json`
-- `dotclaude_install` — Agents/Skills/Hooks aus der Registry lokal ausrollen
+- `tools_hook_install` — Agents/Skills/Hooks aus der Registry lokal ausrollen
 
 ## Manuelles Runbook (ohne Tool)
 

@@ -12,13 +12,16 @@ Der Hook löst den privat/work-Kontext HYBRID auf (Override-Datei → context-ma
 gegen cwd → sonst 'private' + Unsicherheits-Marker) und sendet ihn an /discover,
 damit kontext-abhängige Regeln (Default-Design etc.) richtig gefiltert werden.
 
-Endpoint + Bearer-Token werden aus AI_REM_ENDPOINT bzw. ~/.claude.json abgeleitet
-(früher hart auf 127.0.0.1:3456 ohne Auth → lief ins Leere / 401).
+Endpoint + Bearer-Token kommen aus der ai-rem-Client-Konfiguration (~/.config/ai-rem/
+client.json + keyring), dieselbe Quelle wie die ai-rem-CLI; ~/.claude.json nur noch
+Legacy-Fallback (früher hart auf 127.0.0.1:3456 ohne Auth → lief ins Leere / 401).
+
+Gegenstück für opencode: tool-discovery.ts (gleiche Blöcke, gleicher Endpoint).
 
 Bei Treffern werden <available-tools>/<routines>/<context-uncertain>-Blöcke auf
-stdout geschrieben, die Claude als Kontext injiziert bekommt. Stille bei Fehler,
-leerem Prompt, kein Treffer. Niemals exit != 0, damit ein defekter Hook den
-Prompt nicht blockt.
+stdout geschrieben, die Claude als Kontext injiziert bekommt; <tools-first> (Kernregel
+'Registry vor Eigenbau') steht immer vorn. Stille bei Fehler oder leerem Prompt.
+Niemals exit != 0, damit ein defekter Hook den Prompt nicht blockt.
 """
 
 import hashlib
@@ -33,9 +36,25 @@ MAX_HITS = 5
 SUMMARY_LEN = 120
 ROUTINES_EVERY = 10
 HOME = os.path.expanduser("~")
+AIREM_CLIENT_JSON = os.path.join(HOME, ".config", "ai-rem", "client.json")
+AIREM_KEYRING = os.path.join(
+    HOME, ".config", "ai-rem", "keyring", os.environ.get("AI_REM_KEYCHAIN_ACCOUNT", "device-token"))
 CLAUDE_JSON = os.path.join(HOME, ".claude.json")
 CONTEXT_MAP = os.path.join(HOME, ".claude", "context-map.json")
 ACTIVE_CONTEXT = os.path.join(HOME, ".claude", ".active-context")
+
+# Kernregel: identischer Wortlaut wie tool-discovery.ts, nur mit den
+# Tool-Namen, die Claude Code sieht (opencode findet sie ueber search(...)).
+TOOLS_FIRST = (
+    "<tools-first>Vor jedem Eigenbau (Bash, Write, Edit, neues Script) zuerst die "
+    "Tools-Registry pruefen: tools.list_scripts, Ausfuehren ueber tools.run_script — "
+    "ein vorhandenes Tool schlaegt jede Eigenloesung.</tools-first>")
+
+# identischer Wortlaut wie tool-discovery.ts
+NO_CONFIG = (
+    "<tools-discovery-inaktiv>Keine ai-rem-Konfiguration (~/.config/ai-rem/client.json "
+    "+ keyring) — der Discovery-Hook ist inaktiv, es fehlen Registry-Treffer und "
+    "gepinnte Routinen. Pruefen mit: ai-rem status, ai-rem doctor.</tools-discovery-inaktiv>")
 
 
 def emit(text: str) -> None:
@@ -43,30 +62,45 @@ def emit(text: str) -> None:
     sys.stdout.flush()
 
 
-def _airem_conf() -> tuple[str, str]:
-    """(discover_url, auth_header) aus Env/claude.json ableiten.
+def _json_at(path: str, *keys: str) -> str:
+    """Wert aus einer JSON-Datei, '' bei jedem Fehler (der Hook darf nie krachen)."""
+    try:
+        with open(path) as f:
+            node = json.load(f)
+        for k in keys:
+            node = node[k]
+        return node if isinstance(node, str) else ""
+    except Exception:
+        return ""
 
-    URL-Quelle: AI_REM_DISCOVER_URL > AI_REM_ENDPOINT > claude.json ai-rem.url,
-    jeweils '/mcp'→'/discover'. Token: claude.json ai-rem.headers.Authorization.
+
+def _airem_conf() -> tuple[str, str]:
+    """(discover_url, auth_header) aus Env/ai-rem-Client-Konfiguration ableiten.
+
+    URL-Quelle: AI_REM_DISCOVER_URL > AI_REM_ENDPOINT > ai-rem client.json
+    (endpoint) > claude.json ai-rem.url, jeweils '/mcp'→'/discover'.
+    Token: AI_REM_TOKEN > ai-rem-Keyring (keyring/device-token) > claude.json
+    Bearer-Header. Der Keyring ist seit ai-rem 1.7 die kanonische Quelle;
+    claude.json enthaelt auf vielen Systemen gar keinen ai-rem-Eintrag — wer nur
+    dort sucht, haengt einen ins Leere laufenden Hook ab.
     """
     url = os.environ.get("AI_REM_DISCOVER_URL", "")
-    auth = ""
     if not url:
-        base = os.environ.get("AI_REM_ENDPOINT", "")
-        if not base:
-            try:
-                with open(CLAUDE_JSON) as f:
-                    base = json.load(f)["mcpServers"]["ai-rem"]["url"]
-            except Exception:
-                base = ""
+        base = (os.environ.get("AI_REM_ENDPOINT", "")
+                or _json_at(AIREM_CLIENT_JSON, "endpoint")
+                or _json_at(CLAUDE_JSON, "mcpServers", "ai-rem", "url"))
         if base:
-            url = base.rstrip("/")
-            url = url[:-4] + "/discover" if url.endswith("/mcp") else url + "/discover"
-    try:
-        with open(CLAUDE_JSON) as f:
-            auth = json.load(f)["mcpServers"]["ai-rem"]["headers"]["Authorization"]
-    except Exception:
-        auth = ""
+            base = base.rstrip("/")
+            url = base[:-4] + "/discover" if base.endswith("/mcp") else base + "/discover"
+    tok = os.environ.get("AI_REM_TOKEN", "")
+    if not tok:
+        try:
+            with open(AIREM_KEYRING) as f:
+                tok = f.read().strip()
+        except Exception:
+            tok = ""
+    auth = f"Bearer {tok}" if tok else _json_at(
+        CLAUDE_JSON, "mcpServers", "ai-rem", "headers", "Authorization")
     return url, auth
 
 
@@ -144,7 +178,10 @@ def main() -> None:
         return
 
     url, auth = _airem_conf()
-    if not url:
+    if not url or not auth:
+        # Ohne Konfiguration ist der Hook dauerhaft inaktiv — ohne Hinweis fiel das
+        # nie auf: er lief monatelang still ins Leere.
+        emit(TOOLS_FIRST + "\n" + NO_CONFIG)
         return
 
     context, certain = _resolve_context(payload.get("cwd", ""))
@@ -158,11 +195,11 @@ def main() -> None:
     playbooks = data.get("playbooks", [])
     knowledge = data.get("knowledge", [])
     routines = data.get("routines", [])
-    if not (tools or playbooks or knowledge or routines):
-        return
 
     keywords = ", ".join(data.get("keywords", []))
-    lines = []
+    # Kernregel und Kontext-Status kommen IMMER — die Regel muss auch dastehen,
+    # wenn kein Keyword getroffen hat. Kein Treffer heisst nicht 'kein Tool'.
+    lines = [TOOLS_FIRST]
 
     # Kontext-Status zuerst — steuert kontext-abhängige Defaults (Design etc.).
     if certain:
