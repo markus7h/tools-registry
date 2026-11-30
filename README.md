@@ -332,6 +332,15 @@ Werte für `${user_config.*}` in `~/.config/opencode/tools-registry.json` (sonst
 `pluginConfigs`, sonst Default). Geheime Felder als `{file:…}`/`{env:…}`-Referenz; ein
 Klartextwert wird in `<ziel-dir>/secrets/<plugin>.<feld>` (chmod 600) abgelegt und referenziert.
 
+**Kein festgepinnter Versionspfad:** lokale Server aus dem Plugin-Cache landen nicht als
+`…/tools/1.5.1/server/index.mjs` in der `opencode.json`, sondern als generierter Launcher
+`~/.local/bin/opencode-mcp-<server>` (chmod 700), der `ROOT` bei jedem Start auf die höchste
+installierte Version setzt. Grund: `claude plugin update` schreibt nur
+`~/.claude/plugins/installed_plugins.json` um — eine festgeschriebene Version liefe still
+gegen den alten Server und bräche mit ENOENT, sobald der alte Ordner weggeräumt wird.
+`mode=check` meldet einen fehlenden oder veralteten Launcher, `mode=apply` schreibt ihn
+(vor der Config, damit sie nie auf ein fehlendes Skript zeigt).
+
 ```json
 { "plugins": {
     "paperless":    { "dist": "/pfad/paperless-mcp/dist/index.js", "url": "https://paperless" },

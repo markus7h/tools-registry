@@ -11,11 +11,16 @@ Werte fuer ${user_config.X} kommen (in dieser Reihenfolge) aus:
   3. userConfig-Default im plugin.json
 Secrets landen nie im Klartext in opencode.json: literale Werte geheimer Felder
 werden in eine chmod-600-Datei geschrieben und per {file:...} referenziert.
+
+Lokale Server aus dem Plugin-Cache werden NICHT mit festem Versionspfad geschrieben,
+sondern über einen generierten Launcher (~/.local/bin/opencode-mcp-<server>), der die
+installierte Version bei jedem Start neu nachschlägt — siehe launcher_script().
 """
 import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 import time
@@ -149,6 +154,64 @@ def check_paths(entry, notes, name):
             notes.append(f"{name}: Pfad existiert nicht: {arg}")
 
 
+def cache_base_dir(name):
+    return os.path.join(os.path.expanduser("~"), ".claude", "plugins", "cache", MARKETPLACE, name)
+
+
+def launcher_path(server_name):
+    return os.path.join(os.path.expanduser("~"), ".local", "bin", f"opencode-mcp-{server_name}")
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def write_launcher(path, script):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(script)
+    os.chmod(path, 0o700)
+
+
+def launcher_script(server_name, cache_base, command, root):
+    """Shim, der die installierte Plugin-Version erst beim Start aufloest.
+
+    opencode kann weder URLs noch Platzhalter starten — ohne diesen Shim landet der
+    konkrete Cache-Pfad (…/<version>/server/index.mjs) in der opencode.json. Nach
+    `claude plugin update` hinge sie dann still an der alten Version fest und bricht
+    erst, wenn der alte Ordner weggeraeumt ist (MCP-Server ENOENT, `tools` weg).
+    """
+    def sh(arg):
+        return '"' + arg.replace(root, "${ROOT}") + '"' if root in arg else shlex.quote(arg)
+
+    label = f"opencode-mcp-{server_name}"
+    return (
+        "#!/bin/sh\n"
+        "# Generiert von opencode_sync — nicht von Hand editieren, mode=apply schreibt neu.\n"
+        "# Haelt die opencode.json versionsfrei: ROOT ist bei jedem Start die hoechste\n"
+        "# installierte Plugin-Version (~/.claude/plugins/cache/.../server/index.mjs).\n"
+        f'ROOT=$(ls -d "{cache_base}"/*/ 2>/dev/null | sort -V | tail -1)\n'
+        'ROOT="${ROOT%/}"\n'
+        f'[ -n "$ROOT" ] || {{ echo "{label}: Plugin {server_name}@{MARKETPLACE} ist nicht installiert ({cache_base})" >&2; exit 1; }}\n'
+        f"exec {' '.join(sh(arg) for arg in command)}\n"
+    )
+
+
+def uses_launcher(root, cache_base, entry):
+    """Nur lokale Server, deren Root aus dem Plugin-Cache kommt und dessen Pfad
+    ausschliesslich im Startbefehl steht (nicht in env/headers)."""
+    if not root or entry.get("type") != "local":
+        return False
+    if not os.path.realpath(root).startswith(os.path.realpath(cache_base) + os.sep):
+        return False
+    return (root in json.dumps(entry.get("command", []))
+            and root not in json.dumps(entry.get("environment", {})))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--mode", default="check")
@@ -191,7 +254,7 @@ def main():
     v2 = isinstance(mcp.get("servers"), dict)
     servers = mcp["servers"] if v2 else mcp
 
-    lines, notes, changes, skipped = [], [], [], []
+    lines, notes, changes, skipped, launchers = [], [], [], [], []
     for name in wanted:
         if name not in catalog:
             skipped.append(f"{name}: nicht im Katalog")
@@ -208,12 +271,19 @@ def main():
         if missing:
             skipped.append(f"{name}: Werte fehlen: {', '.join(missing)} (in {a.values} unter plugins.{name} setzen)")
             continue
+        cache_base = cache_base_dir(name)
         for server_name, server in (manifest.get("mcpServers") or {}).items():
             try:
                 entry = to_opencode(substitute(server, values, root), extra_env)
             except (KeyError, ValueError) as e:
                 skipped.append(f"{name}: {e}")
                 continue
+            if uses_launcher(root, cache_base, entry):
+                # Nur der Startbefehl wird ausgetauscht — env und enabled/disabled bleiben,
+                # wie to_opencode sie gebaut hat.
+                path = launcher_path(server_name)
+                launchers.append((path, launcher_script(server_name, cache_base, entry["command"], root)))
+                entry["command"] = [path]
             check_paths(entry, notes, server_name)
             current = servers.get(server_name)
             flag = "disabled" if v2 else "enabled"
@@ -229,6 +299,18 @@ def main():
                 continue
             lines.append(f"  {'~' if current else '+'} {server_name}: {json.dumps(entry, ensure_ascii=False)}")
             changes.append((server_name, entry))
+
+    # Launcher VOR der Config schreiben — sie soll nie auf ein fehlendes Skript zeigen.
+    for path, script in launchers:
+        old = read_text(path)
+        if old == script:
+            continue
+        if apply:
+            write_launcher(path, script)
+            notes.append(f"Launcher geschrieben: {path}")
+        else:
+            notes.append(f"Launcher {'veraltet' if old is not None else 'fehlt'}: {path} "
+                         "— mode=apply schreibt ihn")
 
     report = [f"Ziel: {target}", f"Quelle: {a.source}", ""] + (lines or ["  (keine Eintraege)"])
     if skipped:
