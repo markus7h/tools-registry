@@ -115,7 +115,9 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | Variable | Wirkung |
 |---|---|
 | `TOOLS_REGISTRY_URL` | aktiviert den Registry-Client (Katalog-Quelle). Ungesetzt → lokales `scripts/`. |
-| `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token. Server: Pflicht — alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`; ohne Token startet der Server nicht (lokal ohne Auth: `TOOLS_REGISTRY_ALLOW_NO_AUTH=1`). Client: schickt es mit (Plugin: `ai-rem run` setzt es aus dem Vault-Item „tools-registry api token“). |
+| `AI_REM_VERIFY_URL` | Server: prüft Bearer-Tokens bei ai-rem (`http://<ai-rem>:3456/api/token/verify`). Jede Person nutzt ihren ai-rem-Gerätetoken; `ai-rem token revoke` sperrt auch die Registry (Cache 60 s). Ist ai-rem nicht erreichbar, gibt es 401. |
+| `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token (Übergang, parallel zu `AI_REM_VERIFY_URL` gültig). Server: alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`; ohne Token **und** ohne `AI_REM_VERIFY_URL` startet der Server nicht (lokal ohne Auth: `TOOLS_REGISTRY_ALLOW_NO_AUTH=1`). Client: hat Vorrang vor `AI_REM_TOKEN`. |
+| `AI_REM_TOKEN` | Client: ai-rem-Gerätetoken als Bearer (Plugin setzt es per `ai-rem token`). |
 | `TOOLS_SCRIPTS_DIR` | lokales Script-Verzeichnis (Dev-Fallback / Quelle des Registry-Servers). |
 | `TOOLS_CACHE_DIR` | lokaler Cache (Default `~/.cache/tools-registry/scripts`). |
 | `TOOLS_SCRIPT_ENV_PASSTHROUGH` | Komma-Liste zusätzlicher Env-Vars an Scripts (Default-Whitelist: `PATH, HOME, LANG, LC_*, TMPDIR, TERM, TZ, USER, SHELL`). |
@@ -130,7 +132,7 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 
 > **Sicherheit:** Der Client führt Katalog-Scripts **lokal aus** — die Registry darf daher nur im
 > vertrauenswürdigen LAN erreichbar sein, nie auf einem öffentlichen Interface. `HOST` auf die
-> LAN-IP statt `0.0.0.0` binden und `TOOLS_REGISTRY_TOKEN` setzen. (Katalog-Integrität per
+> LAN-IP statt `0.0.0.0` binden und `AI_REM_VERIFY_URL` (oder `TOOLS_REGISTRY_TOKEN`) setzen. (Katalog-Integrität per
 > Signatur ist bewusst nicht implementiert — Upgrade-Pfad, falls die Registry je außerhalb des
 > LAN läuft.)
 

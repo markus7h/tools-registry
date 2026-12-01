@@ -4,7 +4,7 @@
  */
 import { strict as assert } from "node:assert";
 import { join } from "node:path";
-import { bearerOk, isInside, isValidScriptName } from "../src/registry.js";
+import { aiRemVerifier, bearerOk, isInside, isValidScriptName } from "../src/registry.js";
 import { baseEnv } from "../src/script-executor.js";
 
 // #2 Path-Traversal-Guard
@@ -34,5 +34,27 @@ assert.ok(!bearerOk("Bearer s3cret-longer", "s3cret"), "laengeres Token abgewies
 assert.ok(!bearerOk(undefined, "s3cret"), "ohne Header abgewiesen");
 assert.ok(!bearerOk("Bearer ", undefined), "ohne Token nie ok");
 assert.ok(!bearerOk("Bearer ", ""), "leeres Token nie ok");
+
+// ai-rem-Verifier: 200/401 gecacht, Netzfehler/5xx fail closed, ohne Bearer kein Call
+let calls = 0;
+const fake = (async (_u: unknown, init?: RequestInit) => {
+  calls++;
+  const h = (init?.headers as Record<string, string>).Authorization;
+  if (h === "Bearer boom") throw new Error("down");
+  if (h === "Bearer err") return new Response("", { status: 500 });
+  return new Response("", { status: h === "Bearer good" ? 200 : 401 });
+}) as typeof fetch;
+const verify = aiRemVerifier("http://ai-rem.test/api/token/verify", fake);
+assert.ok(await verify("Bearer good"), "gueltiges ai-rem-Token ok");
+assert.ok(await verify("Bearer good"), "zweiter Aufruf ok");
+assert.equal(calls, 1, "Ergebnis gecacht");
+assert.ok(!(await verify("Bearer bad")), "401 abgewiesen");
+assert.ok(!(await verify("Bearer boom")), "ai-rem down = abgewiesen");
+assert.ok(!(await verify("Bearer err")), "5xx abgewiesen");
+const before = calls;
+assert.ok(!(await verify("Bearer boom")), "Netzfehler nicht gecacht");
+assert.equal(calls, before + 1, "Netzfehler erneut gefragt");
+assert.ok(!(await verify(undefined)) && !(await verify("Basic x")), "ohne Bearer abgewiesen");
+assert.equal(calls, before + 1, "ohne Bearer kein Call an ai-rem");
 
 console.log("ok: security self-checks passed");
