@@ -37558,7 +37558,7 @@ function withTimeout(ms) {
   return AbortSignal.timeout(ms);
 }
 function authHeaders() {
-  const token = process.env.TOOLS_REGISTRY_TOKEN;
+  const token = process.env.TOOLS_REGISTRY_TOKEN || process.env.AI_REM_TOKEN;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 var NOT_MODIFIED = Symbol("not-modified");

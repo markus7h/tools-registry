@@ -5,7 +5,7 @@ import { join, resolve, relative, dirname, basename, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { loadScripts } from "./script-loader.js";
-import { bearerOk } from "./registry.js";
+import { aiRemVerifier, bearerOk } from "./registry.js";
 
 /**
  * Registry-Server: liefert das Script-Verzeichnis über HTTP aus, damit lokale
@@ -30,8 +30,12 @@ const TOKEN = process.env.TOOLS_REGISTRY_TOKEN;
 // Ohne Token lief die Registry bisher still offen. Jetzt: Start verweigern, ausser
 // bewusst fuer lokale Entwicklung freigegeben.
 const ALLOW_NO_AUTH = process.env.TOOLS_REGISTRY_ALLOW_NO_AUTH === "1";
-if (!TOKEN && !ALLOW_NO_AUTH) {
-  console.error("TOOLS_REGISTRY_TOKEN fehlt — Start verweigert (lokal ohne Auth: TOOLS_REGISTRY_ALLOW_NO_AUTH=1)");
+// Persönliche ai-rem-Token, z.B. http://mystorage:3456/api/token/verify. Static-Token
+// bleibt parallel gültig, bis alle Clients umgestellt sind.
+const AI_REM_VERIFY_URL = process.env.AI_REM_VERIFY_URL?.trim();
+const aiRemOk = AI_REM_VERIFY_URL ? aiRemVerifier(AI_REM_VERIFY_URL) : async () => false;
+if (!TOKEN && !AI_REM_VERIFY_URL && !ALLOW_NO_AUTH) {
+  console.error("TOOLS_REGISTRY_TOKEN/AI_REM_VERIFY_URL fehlt — Start verweigert (lokal ohne Auth: TOOLS_REGISTRY_ALLOW_NO_AUTH=1)");
   process.exit(1);
 }
 
@@ -104,7 +108,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (url.pathname === "/health") return send(res, 200, "ok", "text/plain");
 
   // Auth außer /health; ohne Token nur mit TOOLS_REGISTRY_ALLOW_NO_AUTH=1 offen.
-  if (!ALLOW_NO_AUTH && !bearerOk(req.headers.authorization, TOKEN)) {
+  const auth = req.headers.authorization;
+  if (!ALLOW_NO_AUTH && !bearerOk(auth, TOKEN) && !(await aiRemOk(auth))) {
     return send(res, 401, JSON.stringify({ error: "unauthorized" }));
   }
 

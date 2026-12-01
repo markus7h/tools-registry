@@ -1,7 +1,7 @@
 import { mkdir, writeFile, readFile, rm, readdir, chmod } from "node:fs/promises";
 import { join, dirname, sep } from "node:path";
 import { homedir } from "node:os";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
  * Registry-Client: holt den Script-Katalog von einem zentralen HTTP-Endpoint
@@ -39,6 +39,32 @@ export function isInside(dir: string, target: string): boolean {
 
 /** Gültiger Script-Verzeichnisname (kein `..`, kein `/`). */
 /** Bearer-Header konstant-zeitlich gegen das Token pruefen; ohne Token nie ok (fail closed). */
+/**
+ * Prüft den Bearer-Header gegen ai-rem (GET <url> = /api/token/verify): so reicht der
+ * persönliche ai-rem-Gerätetoken, und `ai-rem token revoke` sperrt auch die Registry.
+ * Ergebnisse (200/401) 60 s gecacht, Netzfehler nicht → ai-rem down = 401 (fail closed).
+ */
+export function aiRemVerifier(url: string, fetchImpl: typeof fetch = fetch, ttlMs = 60_000) {
+  const cache = new Map<string, { ok: boolean; until: number }>();
+  return async (header: string | undefined): Promise<boolean> => {
+    if (!header?.toLowerCase().startsWith("bearer ")) return false;
+    const key = createHash("sha256").update(header).digest("hex");
+    const hit = cache.get(key);
+    if (hit && hit.until > Date.now()) return hit.ok;
+    let ok: boolean;
+    try {
+      const res = await fetchImpl(url, { headers: { Authorization: header }, signal: AbortSignal.timeout(5000) });
+      if (res.status !== 200 && res.status !== 401) return false;
+      ok = res.status === 200;
+    } catch {
+      return false;
+    }
+    if (cache.size > 1000) cache.clear(); // grobe Obergrenze gegen Token-Spam
+    cache.set(key, { ok, until: Date.now() + ttlMs });
+    return ok;
+  };
+}
+
 export function bearerOk(header: string | undefined, token: string | undefined): boolean {
   if (!token) return false;
   const a = Buffer.from(header ?? "");
@@ -54,9 +80,9 @@ function withTimeout(ms: number): AbortSignal {
   return AbortSignal.timeout(ms);
 }
 
-/** Bearer-Header, falls TOOLS_REGISTRY_TOKEN gesetzt — sonst leeres Objekt. */
+/** Bearer-Header: TOOLS_REGISTRY_TOKEN (Übergang) vor ai-rem-Gerätetoken, sonst leer. */
 function authHeaders(): Record<string, string> {
-  const token = process.env.TOOLS_REGISTRY_TOKEN;
+  const token = process.env.TOOLS_REGISTRY_TOKEN || process.env.AI_REM_TOKEN;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
