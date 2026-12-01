@@ -4,7 +4,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join, resolve, relative, dirname, basename, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { loadScripts } from "./script-loader.js";
+import { loadLayered } from "./script-loader.js";
 import { aiRemVerifier, bearerOk } from "./registry.js";
 
 /**
@@ -21,7 +21,12 @@ import { aiRemVerifier, bearerOk } from "./registry.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, "..");
+// Zwei Ebenen: mitgelieferte Scripts (im Image, kommen mit jedem Release neu) und
+// eigene Scripts (Volume/Bind-Mount, legen Nutzer direkt an, überleben Releases).
+// Gleicher Verzeichnisname → die eigene Version gewinnt.
 const SCRIPTS_ROOT = resolve(process.env.TOOLS_SCRIPTS_DIR ?? join(PROJECT_ROOT, "scripts"));
+const USER_SCRIPTS_ROOT = process.env.TOOLS_USER_SCRIPTS_DIR?.trim();
+const ROOTS = USER_SCRIPTS_ROOT ? [SCRIPTS_ROOT, resolve(USER_SCRIPTS_ROOT)] : [SCRIPTS_ROOT];
 const PORT = Number(process.env.PORT ?? 3457);
 const HOST = process.env.HOST ?? "0.0.0.0";
 // ponytail: Shared-Bearer-Token statt Katalog-Signatur — genügt fürs vertrauenswürdige LAN.
@@ -53,11 +58,12 @@ async function listFiles(dir: string, base = dir): Promise<string[]> {
 
 /** Baut den Katalog frisch aus der Platte; version = sha256 über alle Dateien. */
 async function buildCatalog() {
-  const scripts = (await loadScripts(SCRIPTS_ROOT)).sort((a, b) =>
+  const scripts = (await loadLayered(ROOTS)).sort((a, b) =>
     a.manifest.name.localeCompare(b.manifest.name)
   );
   const hash = createHash("sha256");
   const entries = [];
+  const dirs = new Map<string, string>();
   for (const s of scripts) {
     // Identifier = Verzeichnisname (für Datei-Pfade). Der MCP-Tool-Name kommt
     // aus dem manifest, das der Client lokal aus dem Cache liest.
@@ -68,7 +74,9 @@ async function buildCatalog() {
       hash.update(dir).update("/").update(rel).update("\0").update(buf);
     }
     entries.push({ name: dir, manifest: s.manifest, files });
+    dirs.set(dir, s.dir);
   }
+  scriptDirs = dirs;
   return { version: hash.digest("hex"), scripts: entries };
 }
 
@@ -82,12 +90,19 @@ async function treeMaxMtime(dir: string): Promise<number> {
   return max;
 }
 
+// Verzeichnisname → absoluter Pfad der gewählten Ebene, gefüllt von buildCatalog.
+let scriptDirs = new Map<string, string>();
+
 // Katalog cachen, nur bei mtime-Änderung neu bauen (jeder Client pollt alle 5s).
 let cachedCatalog: Awaited<ReturnType<typeof buildCatalog>> | null = null;
 let cachedMtime = -1;
 
 async function getCatalog(): Promise<Awaited<ReturnType<typeof buildCatalog>>> {
-  const mtime = await treeMaxMtime(SCRIPTS_ROOT).catch(() => Date.now());
+  // Fehlende Ebene zählt als 0; andere Fehler erzwingen einen Neubau.
+  let mtime = 0;
+  for (const root of ROOTS) {
+    mtime = Math.max(mtime, await treeMaxMtime(root).catch((e) => (e?.code === "ENOENT" ? 0 : Date.now())));
+  }
   if (!cachedCatalog || mtime !== cachedMtime) {
     cachedCatalog = await buildCatalog();
     cachedMtime = mtime;
@@ -124,10 +139,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const script = url.searchParams.get("script") ?? "";
     const path = url.searchParams.get("path") ?? "";
     if (!NAME_RE.test(script)) return send(res, 400, JSON.stringify({ error: "invalid script" }));
-    const scriptDir = resolve(SCRIPTS_ROOT, script);
-    if (scriptDir !== SCRIPTS_ROOT && !scriptDir.startsWith(SCRIPTS_ROOT + sep)) {
-      return send(res, 400, JSON.stringify({ error: "invalid script path" }));
-    }
+    await getCatalog(); // füllt scriptDirs aktuell
+    const scriptDir = scriptDirs.get(script);
+    if (!scriptDir) return send(res, 404, JSON.stringify({ error: "not found" }));
     const target = resolve(scriptDir, path);
     if (!target.startsWith(scriptDir + sep)) {
       return send(res, 400, JSON.stringify({ error: "path traversal" }));
@@ -151,5 +165,5 @@ const httpServer = createServer((req, res) => {
 });
 
 httpServer.listen(PORT, HOST, () => {
-  process.stderr.write(`[tools-registry] serving ${SCRIPTS_ROOT} on http://${HOST}:${PORT}\n`);
+  process.stderr.write(`[tools-registry] serving ${ROOTS.join(" + ")} on http://${HOST}:${PORT}\n`);
 });
