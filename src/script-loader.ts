@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z, ZodTypeAny } from "zod";
 
@@ -60,6 +60,23 @@ export async function loadScripts(scriptsRoot: string): Promise<LoadedScript[]> 
   }
 
   return loaded;
+}
+
+/**
+ * Mehrere Script-Wurzeln zu einem Katalog: spätere Wurzeln gewinnen bei gleichem
+ * Verzeichnisnamen (eigene Scripts im Volume überschreiben mitgelieferte im Image).
+ * Fehlende Wurzel = keine Scripts, kein Fehler (frisches System ohne Volume-Inhalt).
+ */
+export async function loadLayered(roots: string[]): Promise<LoadedScript[]> {
+  const byDir = new Map<string, LoadedScript>();
+  for (const root of roots) {
+    const scripts = await loadScripts(root).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return [];
+      throw e;
+    });
+    for (const s of scripts) byDir.set(basename(s.dir), s);
+  }
+  return [...byDir.values()];
 }
 
 export function inputsToZodShape(inputs: Record<string, ScriptInput>): Record<string, ZodTypeAny> {

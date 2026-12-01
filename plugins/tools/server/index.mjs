@@ -37273,7 +37273,7 @@ import { dirname as dirname2, join as join5 } from "node:path";
 // src/script-loader.ts
 var import_yaml = __toESM(require_dist2(), 1);
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 async function loadScripts(scriptsRoot) {
   const entries = await readdir(scriptsRoot, { withFileTypes: true });
   const loaded = [];

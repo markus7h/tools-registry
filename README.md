@@ -13,13 +13,18 @@ zentraler Host                                 Client (Mac etc.)
 │  = tools-registry-Container  │ ◀──────────── │  - zieht Katalog, cacht lokal   │
 │  serve scripts/ über         │  Poll (5s)    │    ~/.cache/tools-registry/...  │
 │  /registry + /file           │ ─────────────▶│  - registriert Tools live       │
-│  Quelle = Bind-Mount scripts/│   Bytes       │  - führt Scripts LOKAL aus      │
+│  Image + eigene Scripts      │   Bytes       │  - führt Scripts LOKAL aus      │
 └──────────────────────────────┘               └─────────────────────────────────┘
 ```
 
-- **Registry-Server** (`src/registry-server.ts`): liefert `scripts/` per HTTP aus. Läuft als
-  Container auf einem zentralen Host und bind-mountet das Repo-`scripts/`-Verzeichnis (kein
-  Image-Rebuild bei Script-Änderungen). Ein vom Netz-Mount unabhängiger Pfad an die Dateien.
+- **Registry-Server** (`src/registry-server.ts`): liefert Scripts per HTTP aus. Läuft als
+  Container auf einem zentralen Host und liest zwei Ebenen zu einem Katalog:
+  - **mitgeliefert** (`/app/scripts`, aus dem Repo ins Image gebaut) — kommen mit jedem Release neu;
+  - **eigene** (`/data/scripts`, Volume `user-scripts` oder per `SCRIPTS_DIR` ein Host-Verzeichnis,
+    in dem Nutzer Scripts direkt anlegen) — überleben Releases, live ohne Rebuild.
+
+  Gleicher Verzeichnisname → die eigene Version gewinnt. Ein frisches System läuft mit
+  `docker compose up` und den mitgelieferten Scripts, ohne Klon auf dem Host.
 - **MCP-Client** (`src/index.ts`, `src/registry.ts`): spiegelt den Katalog in einen lokalen
   Cache und führt von dort aus. Ein Poll-Loop (kein `fs.watch` — funktioniert nicht über SMB)
   gleicht die Tool-Liste live ab: neu → registrieren, entfernt → `remove()`, geändertes
@@ -99,7 +104,9 @@ Siehe `scripts/magic3-design/`: legt SKILL.md + Spec + Theme als Assets bei und 
 ## Deployment & Konfiguration
 
 Registry-Server auf dem zentralen Host bauen/deployen (Host via Env oder untracked
-`.deploy.env` setzen — `HOST=<ssh-host> REMOTE_DIR=<pfad>`):
+`.deploy.env` setzen — `HOST=<ssh-host> REGISTRY_REMOTE_DIR=<pfad>`, optional
+`SCRIPTS_DIR=<host-pfad eigener Scripts>`, `AI_REM_VERIFY_URL=…`; Werte werden in der
+Remote-`.env` ergänzt, nie überschrieben):
 
 ```bash
 HOST=my-host ./deploy-registry.sh   # tsc → scp → docker compose up -d --build
@@ -118,7 +125,9 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | `AI_REM_VERIFY_URL` | Server: prüft Bearer-Tokens bei ai-rem (`http://<ai-rem>:3456/api/token/verify`). Jede Person nutzt ihren ai-rem-Gerätetoken; `ai-rem token revoke` sperrt auch die Registry (Cache 60 s). Ist ai-rem nicht erreichbar, gibt es 401. |
 | `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token (Übergang, parallel zu `AI_REM_VERIFY_URL` gültig). Server: alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`; ohne Token **und** ohne `AI_REM_VERIFY_URL` startet der Server nicht (lokal ohne Auth: `TOOLS_REGISTRY_ALLOW_NO_AUTH=1`). Client: hat Vorrang vor `AI_REM_TOKEN`. |
 | `AI_REM_TOKEN` | Client: ai-rem-Gerätetoken als Bearer (Plugin setzt es per `ai-rem token`). |
-| `TOOLS_SCRIPTS_DIR` | lokales Script-Verzeichnis (Dev-Fallback / Quelle des Registry-Servers). |
+| `TOOLS_SCRIPTS_DIR` | lokales Script-Verzeichnis (Dev-Fallback); im Registry-Server die mitgelieferte Ebene (Image: `/app/scripts`). |
+| `TOOLS_USER_SCRIPTS_DIR` | Registry-Server: Ebene eigener Scripts (Image: `/data/scripts`), gewinnt bei gleichem Namen. Fehlt das Verzeichnis, gibt es nur die mitgelieferten. |
+| `SCRIPTS_DIR` | compose/deploy: Host-Pfad, der als `/data/scripts` gemountet wird (Default: Volume `user-scripts`). |
 | `TOOLS_CACHE_DIR` | lokaler Cache (Default `~/.cache/tools-registry/scripts`). |
 | `TOOLS_SCRIPT_ENV_PASSTHROUGH` | Komma-Liste zusätzlicher Env-Vars an Scripts (Default-Whitelist: `PATH, HOME, LANG, LC_*, TMPDIR, TERM, TZ, USER, SHELL`). |
 | `TOOLS_POLL_MS` | Poll-Intervall des Live-Reloads (Default `5000`). |

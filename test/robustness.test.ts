@@ -33,3 +33,23 @@ assert.equal(res.status, "error", "Timeout liefert status=error");
 assert.ok(Date.now() - t0 < 2000, "vor sleep-Ende abgebrochen");
 
 console.log("ok: robustness self-checks passed");
+
+// Zwei Ebenen: eigene Scripts überschreiben mitgelieferte, fehlende Ebene ist kein Fehler
+{
+  const { loadLayered } = await import("../src/script-loader.js");
+  const base = join(tmpdir(), "layers-test-" + process.pid);
+  const mk = async (root: string, dir: string, desc: string) => {
+    await mkdir(join(root, dir), { recursive: true });
+    await writeFile(join(root, dir, "manifest.yaml"), `name: ${dir.replace(/-/g, "_")}\ndescription: ${desc}\ninputs: {}\nexec: run.sh\n`);
+  };
+  await mk(join(base, "builtin"), "a-tool", "builtin");
+  await mk(join(base, "builtin"), "b-tool", "builtin");
+  await mk(join(base, "user"), "b-tool", "user");
+  await mk(join(base, "user"), "c-tool", "user");
+  const got = Object.fromEntries((await loadLayered([join(base, "builtin"), join(base, "user")]))
+    .map((s) => [s.manifest.name, s.manifest.description]));
+  assert.deepEqual(got, { a_tool: "builtin", b_tool: "user", c_tool: "user" }, "eigene Ebene gewinnt");
+  const only = await loadLayered([join(base, "builtin"), join(base, "fehlt")]);
+  assert.equal(only.length, 2, "fehlende Ebene = nur mitgelieferte");
+  console.log("ok: layered scripts");
+}

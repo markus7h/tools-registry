@@ -9,10 +9,11 @@ services:
     ports:
       - "${PORT:-3457}:3457"
     volumes:
-      # Quelle der Scripts = das Repo-scripts/-Verzeichnis auf dem Host.
-      # Read-only: die Registry liefert nur aus, geschrieben wird via Repo.
-      # Pfad ggf. via SCRIPTS_DIR überschreiben (z.B. absoluter Pfad auf dem zentralen Host).
-      - ${SCRIPTS_DIR:-./scripts}:/app/scripts:ro
+      # Eigene Scripts (Ebene 2, überleben Releases; die mitgelieferten stecken im Image).
+      # Default: benanntes Volume `user-scripts`. Mit SCRIPTS_DIR=<absoluter Host-Pfad>
+      # stattdessen ein Verzeichnis, in dem Nutzer Scripts direkt anlegen.
+      # Read-only: die Registry liefert nur aus.
+      - ${SCRIPTS_DIR:-user-scripts}:/data/scripts:ro
     environment:
       - PORT=3457
       - HOST=0.0.0.0
@@ -24,3 +25,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+volumes:
+  user-scripts:
