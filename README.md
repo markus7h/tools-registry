@@ -339,7 +339,9 @@ installierte Version setzt. Grund: `claude plugin update` schreibt nur
 `~/.claude/plugins/installed_plugins.json` um — eine festgeschriebene Version liefe still
 gegen den alten Server und bräche mit ENOENT, sobald der alte Ordner weggeräumt wird.
 `mode=check` meldet einen fehlenden oder veralteten Launcher, `mode=apply` schreibt ihn
-(vor der Config, damit sie nie auf ein fehlendes Skript zeigt).
+(vor der Config, damit sie nie auf ein fehlendes Skript zeigt). Unter Windows
+(`os.name == "nt"`) bleibt der aufgelöste Pfad in der Config stehen — der Launcher ist ein
+`/bin/sh`-Skript und `~/.local/bin` existiert dort nicht.
 
 ```json
 { "plugins": {

@@ -203,8 +203,13 @@ def launcher_script(server_name, cache_base, command, root):
 
 def uses_launcher(root, cache_base, entry):
     """Nur lokale Server, deren Root aus dem Plugin-Cache kommt und dessen Pfad
-    ausschliesslich im Startbefehl steht (nicht in env/headers)."""
-    if not root or entry.get("type") != "local":
+    ausschliesslich im Startbefehl steht (nicht in env/headers).
+
+    Unter Windows (os.name == 'nt') kein Launcher: er ist ein /bin/sh-Skript und
+    ~/.local/bin gibt es dort nicht — dort bleibt der aufgelöste Pfad in der Config
+    stehen (wie früher), statt eines Skripts, das niemand ausführen kann.
+    """
+    if not root or entry.get("type") != "local" or os.name == "nt":
         return False
     if not os.path.realpath(root).startswith(os.path.realpath(cache_base) + os.sep):
         return False
