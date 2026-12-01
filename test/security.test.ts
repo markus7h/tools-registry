@@ -4,7 +4,7 @@
  */
 import { strict as assert } from "node:assert";
 import { join } from "node:path";
-import { isInside, isValidScriptName } from "../src/registry.js";
+import { bearerOk, isInside, isValidScriptName } from "../src/registry.js";
 import { baseEnv } from "../src/script-executor.js";
 
 // #2 Path-Traversal-Guard
@@ -26,5 +26,13 @@ assert.ok(env.PATH !== undefined, "PATH durchgereicht");
 assert.equal(env.FAKE_SECRET, undefined, "Secret NICHT durchgereicht");
 assert.equal(env.LC_FOO, "x", "LC_*-Prefix durchgereicht");
 assert.equal(env.MY_EXTRA, "ok", "Passthrough-Var durchgereicht");
+
+// Registry-Auth: konstant-zeitlich, fail closed
+assert.ok(bearerOk("Bearer s3cret", "s3cret"), "richtiges Token ok");
+assert.ok(!bearerOk("Bearer s3creX", "s3cret"), "falsches Token abgewiesen");
+assert.ok(!bearerOk("Bearer s3cret-longer", "s3cret"), "laengeres Token abgewiesen");
+assert.ok(!bearerOk(undefined, "s3cret"), "ohne Header abgewiesen");
+assert.ok(!bearerOk("Bearer ", undefined), "ohne Token nie ok");
+assert.ok(!bearerOk("Bearer ", ""), "leeres Token nie ok");
 
 console.log("ok: security self-checks passed");
