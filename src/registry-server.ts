@@ -5,6 +5,7 @@ import { join, resolve, relative, dirname, basename, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { loadScripts } from "./script-loader.js";
+import { bearerOk } from "./registry.js";
 
 /**
  * Registry-Server: liefert das Script-Verzeichnis über HTTP aus, damit lokale
@@ -26,6 +27,13 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 // ponytail: Shared-Bearer-Token statt Katalog-Signatur — genügt fürs vertrauenswürdige LAN.
 // Upgrade-Pfad = Ed25519-Signatur, falls die Registry je außerhalb des LAN exponiert wird.
 const TOKEN = process.env.TOOLS_REGISTRY_TOKEN;
+// Ohne Token lief die Registry bisher still offen. Jetzt: Start verweigern, ausser
+// bewusst fuer lokale Entwicklung freigegeben.
+const ALLOW_NO_AUTH = process.env.TOOLS_REGISTRY_ALLOW_NO_AUTH === "1";
+if (!TOKEN && !ALLOW_NO_AUTH) {
+  console.error("TOOLS_REGISTRY_TOKEN fehlt — Start verweigert (lokal ohne Auth: TOOLS_REGISTRY_ALLOW_NO_AUTH=1)");
+  process.exit(1);
+}
 
 const NAME_RE = /^[A-Za-z0-9._-]+$/;
 
@@ -95,8 +103,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   if (url.pathname === "/health") return send(res, 200, "ok", "text/plain");
 
-  // Auth (außer /health) nur wenn ein Token konfiguriert ist.
-  if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) {
+  // Auth außer /health; ohne Token nur mit TOOLS_REGISTRY_ALLOW_NO_AUTH=1 offen.
+  if (!ALLOW_NO_AUTH && !bearerOk(req.headers.authorization, TOKEN)) {
     return send(res, 401, JSON.stringify({ error: "unauthorized" }));
   }
 

@@ -1,6 +1,7 @@
 import { mkdir, writeFile, readFile, rm, readdir, chmod } from "node:fs/promises";
 import { join, dirname, sep } from "node:path";
 import { homedir } from "node:os";
+import { timingSafeEqual } from "node:crypto";
 
 /**
  * Registry-Client: holt den Script-Katalog von einem zentralen HTTP-Endpoint
@@ -37,6 +38,14 @@ export function isInside(dir: string, target: string): boolean {
 }
 
 /** Gültiger Script-Verzeichnisname (kein `..`, kein `/`). */
+/** Bearer-Header konstant-zeitlich gegen das Token pruefen; ohne Token nie ok (fail closed). */
+export function bearerOk(header: string | undefined, token: string | undefined): boolean {
+  if (!token) return false;
+  const a = Buffer.from(header ?? "");
+  const b = Buffer.from(`Bearer ${token}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function isValidScriptName(name: string): boolean {
   return NAME_RE.test(name);
 }

@@ -115,7 +115,7 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | Variable | Wirkung |
 |---|---|
 | `TOOLS_REGISTRY_URL` | aktiviert den Registry-Client (Katalog-Quelle). Ungesetzt → lokales `scripts/`. |
-| `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token. Server: gesetzt → alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`. Client: schickt es mit (Plugin: `ai-rem run` setzt es aus dem Vault-Item „tools-registry api token“). |
+| `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token. Server: Pflicht — alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`; ohne Token startet der Server nicht (lokal ohne Auth: `TOOLS_REGISTRY_ALLOW_NO_AUTH=1`). Client: schickt es mit (Plugin: `ai-rem run` setzt es aus dem Vault-Item „tools-registry api token“). |
 | `TOOLS_SCRIPTS_DIR` | lokales Script-Verzeichnis (Dev-Fallback / Quelle des Registry-Servers). |
 | `TOOLS_CACHE_DIR` | lokaler Cache (Default `~/.cache/tools-registry/scripts`). |
 | `TOOLS_SCRIPT_ENV_PASSTHROUGH` | Komma-Liste zusätzlicher Env-Vars an Scripts (Default-Whitelist: `PATH, HOME, LANG, LC_*, TMPDIR, TERM, TZ, USER, SHELL`). |
