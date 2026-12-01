@@ -93,8 +93,14 @@ sofort aus, der Client übernimmt sie beim nächsten Poll (≤5 s) **ohne MCP-Ne
 
 Ein Script kann Dateien beilegen (`assets/`, werden mitgespiegelt) und sie lokal installieren —
 so lässt sich ein Claude-Code-Skill systemübergreifend verteilen, ohne manuelles Kopieren.
-Siehe `scripts/magic3-design/`: legt SKILL.md + Spec + Theme als Assets bei und schreibt sie via
-`mode=apply` nach `~/.claude/skills/magic3-design/` (`mode=check` zeigt nur den Diff).
+Muster: SKILL.md (+ weitere Dateien) unter `assets/` beilegen und per `mode=apply` nach
+`~/.claude/skills/<name>/` schreiben (`mode=check` zeigt nur den Diff).
+
+### Persönliche Scripts
+
+Scripts, die nur für eine Installation taugen (eigenes Design, eigene Freigaben, eigenes
+Gateway), gehören nicht ins Repo, sondern in die Ebene eigener Scripts (`SCRIPTS_DIR`,
+siehe oben). Sie erscheinen im selben Katalog, überleben Releases und bleiben privat.
 
 ## Meta-Tools
 
@@ -363,26 +369,6 @@ gegen den alten Server und bräche mit ENOENT, sobald der alte Ordner weggeräum
 
 Aufruf über den `tools`-MCP (`mode=check` zeigt den Diff, `mode=apply` schreibt mit Backup),
 danach opencode neu starten.
-
-### opencode: LiteLLM-Gateway per `opencode_local_ai`
-
-`opencode_local_ai` (`scripts/opencode-local-ai/`) trägt das LiteLLM-Gateway
-`http://mystorage.lan:11437/v1` als Provider `litellm` in eine `opencode.json` ein
-(`@ai-sdk/openai-compatible`) — mit den vier Modellen, die der opencode-Virtual-Key freigibt:
-`private-general`, `private-coder`, `cloud-general`, `cloud-coder`. Andere Modelle unter
-`provider.litellm` bleiben stehen. `set_default=true` setzt zusätzlich `"model": "litellm/<model>"`
-(Default `private-general`).
-
-Den Key holt `run.sh` per `ai-rem run --secret "litellm opencode key=OPENCODE_LITELLM_KEY"` aus
-mykeyvault (Item-Name über `vault_item` änderbar) und legt ihn in
-`<ziel-dir>/secrets/litellm-api-key` (chmod 600) ab — die Config referenziert ihn nur per
-`{file:…}`. Bewusst ein eigener Env-Name: ein `LITELLM_API_KEY` aus der Shell ist meist ein
-anderer Key und würde sonst den Vault-Abruf überspringen. Am Ende prüft das Script
-Erreichbarkeit und Key gegen `/v1/models` (`key_status`). Ohne Vault-Zugriff wird eine schon
-vorhandene Secret-Datei weiterverwendet.
-
-Danach `opencode service restart` (falls der Hintergrund-Dienst läuft) und in opencode
-`/models` → `litellm/…`.
 
 ## Build
 
