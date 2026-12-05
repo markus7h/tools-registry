@@ -24,6 +24,8 @@ export interface ScriptManifest {
   requires?: string[];
   secrets?: string[];
   ai_rem_entity?: string;
+  /** Eigenes Laufzeitlimit; sonst TOOLS_SCRIPT_TIMEOUT_MS (60 s). */
+  timeout_ms?: number;
 }
 
 export interface LoadedScript {

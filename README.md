@@ -55,7 +55,7 @@ run.sh = curl-Wrapper   --POST Datei-->    tools-convert (Docker)
   Local-Fallback, sonst wären die Host-Deps zurück).
 - **Endpunkte** (`convert-service/server.py`, Body = rohe Datei-Bytes, Antwort = Ergebnis-Bytes):
   `POST /html_to_pdf?theme=&landscape=&wait_ms=`, `POST /md_to_pdf?design=`, `POST /docx_to_pdf`
-  (Metadaten in `X-Converter`/`X-Warning`), `POST /pdf_to_text?layout=`, `GET /health`.
+  (Metadaten in `X-Converter`/`X-Warning`), `POST /pdf_to_text?layout=&ocr=` (Scans per OCRia-1, siehe `convert-service/README.md`), `GET /health`.
 - Diese Tools nutzen den Dienst: `html_to_pdf`, `md_to_pdf`, `docx_to_pdf`, `pdf_to_text`.
 
 Deploy (Host via Env oder untracked `.deploy.env`):
@@ -81,6 +81,7 @@ inputs:
 outputs:                   # optional, informativ
   report_file: { type: string, description: Pfad zum Ergebnis. }
 ai_rem_entity: tool_mein_tool   # Konvention: korrespondierende ai-rem Tool-Entity
+timeout_ms: 120000               # optional: eigenes Laufzeitlimit (Standard 60 s, TOOLS_SCRIPT_TIMEOUT_MS)
 ```
 
 Das Exec-Script bekommt pro Input `INPUT_<NAME>` als Env-Var sowie `TOOLS_RUN_DIR`

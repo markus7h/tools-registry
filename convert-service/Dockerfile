@@ -1,6 +1,6 @@
 # Konvertier-Dienst (Teil B): bündelt die schweren Helfer, damit Clients nur curl brauchen.
 # chromium (html→pdf, Mermaid via JS), libreoffice (docx→pdf), weasyprint+markdown (md→pdf),
-# pandoc (docx-Fallback), poppler-utils (pdftotext).
+# pandoc (docx-Fallback), poppler-utils (pdftotext, pdftoppm/pdfimages fuer den OCR-Fallback).
 FROM python:3.12-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -20,7 +20,7 @@ ENV PORT=3458
 ENV HOST=0.0.0.0
 
 WORKDIR /app
-COPY server.py theme.css ./
+COPY server.py theme.css ocria_prompt.txt ./
 
 EXPOSE 3458
 CMD ["python", "server.py"]

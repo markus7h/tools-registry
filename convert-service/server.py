@@ -293,6 +293,7 @@ def docx_to_pdf(body: bytes, q) -> tuple[bytes, dict]:
 # ------------------------------------------------------------------ pdf -> txt
 def pdf_to_text(body: bytes, q) -> tuple[bytes, dict]:
     layout = (q.get("layout", ["false"])[0] or "false").lower() == "true"
+    ocr = (q.get("ocr", ["auto"])[0] or "auto").lower()  # auto | force | off
     with tempfile.TemporaryDirectory() as d:
         src = pathlib.Path(d) / "in.pdf"
         out = pathlib.Path(d) / "out.txt"
@@ -302,7 +303,82 @@ def pdf_to_text(body: bytes, q) -> tuple[bytes, dict]:
             cmd.append("-layout")
         cmd += [str(src), str(out)]
         run(cmd)
-        return out.read_bytes(), {"Content-Type": "text/plain; charset=utf-8"}
+        text = out.read_text(encoding="utf-8", errors="replace")
+        if ocr == "off" or not OCR_URL:
+            return text.encode(), {"Content-Type": "text/plain; charset=utf-8"}
+        pages, info = ocr_fallback(src, text.split("\f"), force=ocr == "force")
+        return "\f".join(pages).encode(), {"Content-Type": "text/plain; charset=utf-8", **info}
+
+
+# ------------------------------------------------------- OCR-Fallback (OCRia-1)
+# Seiten ohne Textebene (Scans) gehen als 200-DPI-Bild an OCRia-1 (llama.cpp, OpenAI-API).
+# Eval 2026-12-05 (llm-stack README): 200 DPI = Qualität wie 300, schneller; Bilder
+# unter ~100 ppi führen zu erfundenem Text -> solche Seiten werden nicht geOCRt.
+OCR_URL = os.environ.get("OCR_URL", "").rstrip("/")
+OCR_MODEL = os.environ.get("OCR_MODEL", "ocria-1")
+OCR_TIMEOUT = int(os.environ.get("OCR_TIMEOUT", "300"))      # je Seite
+OCR_MIN_CHARS = int(os.environ.get("OCR_MIN_CHARS", "50"))   # darunter gilt die Seite als Scan
+OCR_MIN_PPI = int(os.environ.get("OCR_MIN_PPI", "100"))
+OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "30"))
+OCR_PROMPT = (HERE / "ocria_prompt.txt").read_text(encoding="utf-8")
+
+
+def _min_ppi(pdf: pathlib.Path, page: int) -> int | None:
+    """Kleinste Bildauflösung auf der Seite laut pdfimages, None ohne Bilder."""
+    rows = run(["pdfimages", "-list", "-f", str(page), "-l", str(page), str(pdf)]).stdout.decode().splitlines()[2:]
+    # Spalten: page num type width height color comp bpc enc interp object ID x-ppi y-ppi size ratio
+    ppis = [min(int(c[12]), int(c[13])) for c in (r.split() for r in rows) if len(c) > 13 and c[2] == "image"]
+    return min(ppis) if ppis else None
+
+
+def _ocr_page(png: bytes) -> str:
+    import base64, json, urllib.request
+    body = {
+        "model": OCR_MODEL, "temperature": 0,
+        "chat_template_kwargs": {"enable_thinking": False},  # sonst bricht das Ausgabeformat
+        "messages": [
+            {"role": "system", "content": OCR_PROMPT},
+            {"role": "user", "content": [{"type": "image_url", "image_url": {
+                "url": "data:image/png;base64," + base64.b64encode(png).decode()}}]},
+        ],
+    }
+    req = urllib.request.Request(f"{OCR_URL}/chat/completions", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    md = json.load(urllib.request.urlopen(req, timeout=OCR_TIMEOUT))["choices"][0]["message"]["content"]
+    # Modell rahmt die Antwort in ```markdown ... ``` (laut prompt.txt)
+    return re.sub(r"^\s*```(?:markdown)?\s*\n|\n?```\s*$", "", md)
+
+
+def ocr_fallback(pdf: pathlib.Path, pages: list[str], force: bool = False) -> tuple[list[str], dict]:
+    """Ersetzt textlose Seiten durch OCR. Fehler -> Seite bleibt wie von pdftotext, plus X-Warning."""
+    trailing = pages[-1] == ""  # pdftotext schließt jede Seite mit \f ab
+    body = pages[:-1] if trailing else pages
+    todo = [i for i, p in enumerate(body) if force or len("".join(p.split())) < OCR_MIN_CHARS]
+    warn, done = [], []
+    if len(todo) > OCR_MAX_PAGES:
+        warn.append(f"OCR nur fuer die ersten {OCR_MAX_PAGES} von {len(todo)} Scan-Seiten")
+        todo = todo[:OCR_MAX_PAGES]
+    for i in todo:
+        n = i + 1
+        try:
+            ppi = _min_ppi(pdf, n)
+            if ppi is not None and ppi < OCR_MIN_PPI:
+                warn.append(f"Seite {n}: Bild nur {ppi} ppi, keine OCR (Halluzinationsgefahr)")
+                continue
+            with tempfile.TemporaryDirectory() as d:
+                base = pathlib.Path(d) / "p"
+                run(["pdftoppm", "-r", "200", "-png", "-f", str(n), "-l", str(n), "-singlefile", str(pdf), str(base)])
+                body[i] = _ocr_page((base.with_suffix(".png")).read_bytes())
+            done.append(str(n))
+        except Exception as e:  # noqa: BLE001 — OCR ist Zugabe, pdftotext-Text bleibt
+            warn.append(f"Seite {n}: OCR fehlgeschlagen ({type(e).__name__}: {str(e)[:120]})")
+    info = {}
+    if done:
+        info["X-OCR-Pages"] = ",".join(done)
+    if warn:
+        # HTTP-Header sind latin-1: Fehlertexte koennen Umlaute/Unicode enthalten
+        info["X-Warning"] = "; ".join(warn).encode("ascii", "replace").decode()
+    return body + ([""] if trailing else []), info
 
 
 ROUTES = {
