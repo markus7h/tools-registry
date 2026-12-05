@@ -13,6 +13,10 @@ services:
       - HOST=0.0.0.0
       # Optionales Shared-Bearer-Token (leer = aus). Im LAN binden, nie öffentlich.
       - CONVERT_TOKEN=${CONVERT_TOKEN:-}
+      # OCR-Fallback fuer pdf_to_text: Scan-Seiten ohne Textebene gehen an OCRia-1
+      # (llm-stack, Container ocria-1 auf myai). Leer = aus. myai schlaeft 23-06 Uhr,
+      # dann bleibt es beim pdftotext-Text plus X-Warning.
+      - OCR_URL=${OCR_URL-http://myai:8090/v1}
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:3458/health').read()==b'ok' else 1)\""]
       interval: 30s

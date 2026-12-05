@@ -31,6 +31,10 @@ const t0 = Date.now();
 const res = await executeScript({ dir: d, execPath: exe, manifest: { name: "t" } } as any, {}, await ensureRun());
 assert.equal(res.status, "error", "Timeout liefert status=error");
 assert.ok(Date.now() - t0 < 2000, "vor sleep-Ende abgebrochen");
+// Manifest-Limit schlaegt das globale: 300 ms global, 3 s im Manifest -> sleep 1 laeuft durch
+await writeFile(exe, "#!/usr/bin/env bash\nsleep 1\n");
+const slow = await executeScript({ dir: d, execPath: exe, manifest: { name: "t", timeout_ms: 3000 } } as any, {}, await ensureRun());
+assert.equal(slow.status, "ok", "timeout_ms im Manifest verlaengert das Limit");
 
 console.log("ok: robustness self-checks passed");
 

@@ -1,5 +1,5 @@
 name: pdf_to_text
-description: Extrahiert reinen Text aus einer PDF-Datei via pdftotext (poppler, im zentralen Konvertier-Dienst). Schreibt extracted.txt ins run_dir.
+description: Extrahiert Text aus einer PDF-Datei via pdftotext (poppler, im zentralen Konvertier-Dienst). Gescannte Seiten ohne Textebene werden per OCR (OCRia-1) als Markdown gelesen. Schreibt extracted.txt ins run_dir.
 exec: ./run.sh
 inputs:
   pdf_path:
@@ -10,6 +10,10 @@ inputs:
     type: boolean
     description: Wenn true, Layout-Modus von pdftotext (-layout). Standard false (Fließtext).
     required: false
+  ocr:
+    type: string
+    description: "auto (Standard: OCR nur fuer Seiten ohne Text), force (alle Seiten) oder off."
+    required: false
 outputs:
   text_file:
     type: string
@@ -17,6 +21,8 @@ outputs:
   char_count:
     type: number
     description: Anzahl Zeichen im extrahierten Text.
+# Scans gehen seitenweise an OCRia-1 (~10-40 s je Seite), 60 s Standard reicht nicht
+timeout_ms: 1200000
 requires:
   - curl
 ai_rem_entity: tool_pdf_to_text
