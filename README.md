@@ -198,10 +198,12 @@ monatelang ins Leere.
 
 Der opencode-Teil nutzt zwei Hooks, weil opencode beides trennt —
 `session.hook("prompt")` liefert Prompt-Text und Session-ID bei der Admission (hier
-läuft der `/discover`-Roundtrip, Ergebnis pro Session gecacht), `session.hook("context")`
-setzt den Block in `event.system`: nur in den Model-Call, nichts davon landet in der
-Session-History (ein `prompt`-Hook würde den Text in die persistierte User-Nachricht
-schreiben).
+läuft der `/discover`-Roundtrip), `session.hook("context")` setzt bei jedem Model-Call
+nur die feste `<tools-first>`-Regel in `event.system`. Die wechselnden Blöcke (Treffer,
+Routinen, Kontext) hängt der `prompt`-Hook an die User-Nachricht an, wie Claude Codes
+`UserPromptSubmit`. Grund: Der System-Prompt steht vor der ganzen History. Ein pro Prompt
+wechselnder Block dort machte den KV-Cache lokaler Modelle ungültig, und jede neue
+Nachricht las die komplette Session neu ein (200k Token = 3–5 min auf mystudio).
 
 ### Ausrollen & Registrieren
 

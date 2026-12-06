@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { renderBlocks } from "./tool-discovery.ts"
+import { promptSuffix, renderBlocks } from "./tool-discovery.ts"
 
 const long = "x".repeat(300)
 
@@ -45,4 +45,12 @@ test("Routinen nur bei due, Playbook vor Tool", () => {
   const md = renderBlocks(data, "private", true, true)
   assert.match(md, /<routines>[\s\S]*Tools-first[\s\S]*<\/routines>/)
   assert.ok(md.indexOf("playbook_pdf_preview") < md.indexOf("tool_md_to_pdf"), "Playbooks zuerst")
+})
+
+test("promptSuffix: wechselnder Teil ohne tools-first (System-Prompt bleibt fest)", () => {
+  const md = renderBlocks({ tools: [{ type: "Tool", name: "t", summary: "s" }] }, "private", true, false)
+  const suffix = promptSuffix(md)
+  assert.ok(!suffix.includes("<tools-first>"), "Kernregel bleibt im System-Prompt")
+  assert.match(suffix, /<available-tools>/)
+  assert.equal(promptSuffix(renderBlocks({}, "private", true, false)), "<active-context>private</active-context>")
 })
