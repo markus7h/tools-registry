@@ -15,11 +15,16 @@
  *
  * Zwei Hooks, weil opencode beides getrennt liefert:
  *   session hook "prompt"   → Prompt-Text + sessionID bei der Admission; hier läuft
- *                             der eine /discover-Roundtrip, Ergebnis pro Session gecacht.
- *   session hook "context"  → läuft bei jedem Model-Call des Agent-Loops; setzt den
- *                             gecachten Block in event.system. Nichts davon landet in
- *                             der Session-History (ein "prompt"-Hook würde den Text
- *                             in die persistierte User-Nachricht schreiben).
+ *                             der eine /discover-Roundtrip. Die wechselnden Blöcke
+ *                             (Treffer, Routinen, Kontext) hängt der Hook an DIESE
+ *                             User-Nachricht an — wie Claude Codes UserPromptSubmit.
+ *   session hook "context"  → läuft bei jedem Model-Call; setzt nur die feste
+ *                             <tools-first>-Regel in event.system.
+ *
+ * Warum nicht alles in event.system: der System-Prompt steht vor der ganzen
+ * History. Ein pro Prompt wechselnder Block machte jeden KV-Cache-Prefix ab dort
+ * ungueltig — lokale Modelle (qwen38 auf mystudio) lasen bei jeder neuen
+ * Nachricht die komplette Session neu ein (200k Token = 3-5 min).
  *
  * Endpoint + Token kommen aus der ai-rem-Client-Konfiguration
  * (~/.config/ai-rem/client.json + keyring/device-token), dieselbe Quelle wie die
@@ -128,6 +133,11 @@ function resolveContext(cwd: string): { context: string; certain: boolean } {
   return best ? { context: best, certain: true } : { context: "private", certain: false }
 }
 
+/** Wechselnder Teil eines Blocks fuer die User-Nachricht: alles ausser <tools-first>. */
+export function promptSuffix(block: string): string {
+  return block.replace(TOOLS_FIRST, "").trim()
+}
+
 function clip(text: string): string {
   return (text || "").slice(0, SUMMARY_LEN).trimEnd()
 }
@@ -200,8 +210,8 @@ async function discover(url: string, token: string, prompt: string, context: str
 
 async function setup(ctx: any): Promise<() => void> {
   const cwd: string = ctx?.location?.directory ?? process.cwd()
-  // sessionID → { prompts, block } — block ist der für den letzten Prompt gerenderte Kontext.
-  const sessions = new Map<string, { prompts: number; block: string }>()
+  // sessionID → { prompts, system } — system ist der feste Teil fuer event.system.
+  const sessions = new Map<string, { prompts: number; system: string }>()
 
   await ctx.session.hook("prompt", async (event: any) => {
     const sid: string | undefined = event?.sessionID
@@ -212,7 +222,7 @@ async function setup(ctx: any): Promise<() => void> {
       if (!url || !token) {
         // Einmal pro Session in den Kontext, danach still: ohne den Hinweis bleibt ein
         // inaktiver Hook unbemerkt.
-        if (!sessions.has(sid)) sessions.set(sid, { prompts: 0, block: `${TOOLS_FIRST}\n${NO_CONFIG}` })
+        if (!sessions.has(sid)) sessions.set(sid, { prompts: 0, system: `${TOOLS_FIRST}\n${NO_CONFIG}` })
         return
       }
       const { context, certain } = resolveContext(cwd)
@@ -227,7 +237,9 @@ async function setup(ctx: any): Promise<() => void> {
         // Block bleibt pro Prompt gecacht, damit nicht jeder Tool-Schritt erneut wartet.
       }
       if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value as string)
-      sessions.set(sid, { prompts, block })
+      sessions.set(sid, { prompts, system: TOOLS_FIRST })
+      const extra = promptSuffix(block)
+      if (extra && event.prompt) event.prompt.text = `${event.prompt.text}\n\n${extra}`
     } catch {
       // Niemals den Prompt blockieren — der Hook ist Extras, nicht Teil der Anfrage.
     }
@@ -235,8 +247,8 @@ async function setup(ctx: any): Promise<() => void> {
 
   const unregister = await ctx.session.hook("context", (event: any) => {
     try {
-      const block = sessions.get(event?.sessionID)?.block
-      if (block) event.system.push({ type: "text", text: block })
+      const system = sessions.get(event?.sessionID)?.system
+      if (system) event.system.push({ type: "text", text: system })
     } catch {
       // Hook-Ausnahme darf den Model-Call nicht kippen.
     }
