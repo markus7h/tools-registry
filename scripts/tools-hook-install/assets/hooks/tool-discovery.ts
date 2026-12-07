@@ -16,15 +16,20 @@
  * Zwei Hooks, weil opencode beides getrennt liefert:
  *   session hook "prompt"   → Prompt-Text + sessionID bei der Admission; hier läuft
  *                             der eine /discover-Roundtrip. Die wechselnden Blöcke
- *                             (Treffer, Routinen, Kontext) hängt der Hook an DIESE
- *                             User-Nachricht an — wie Claude Codes UserPromptSubmit.
- *   session hook "context"  → läuft bei jedem Model-Call; setzt nur die feste
- *                             <tools-first>-Regel in event.system.
+ *                             (Treffer, Routinen, Kontext) werden je messageID
+ *                             gemerkt (Speicher + ~/.cache/ai-rem/opencode-discovery).
+ *   session hook "context"  → läuft bei jedem Model-Call; setzt die feste
+ *                             <tools-first>-Regel in event.system und hängt jeden
+ *                             gemerkten Block an SEINE User-Nachricht in
+ *                             event.messages. Nur im Model-Call: nichts davon wird
+ *                             gespeichert oder in der TUI angezeigt.
  *
  * Warum nicht alles in event.system: der System-Prompt steht vor der ganzen
  * History. Ein pro Prompt wechselnder Block machte jeden KV-Cache-Prefix ab dort
  * ungueltig — lokale Modelle (qwen38 auf mystudio) lasen bei jeder neuen
- * Nachricht die komplette Session neu ein (200k Token = 3-5 min).
+ * Nachricht die komplette Session neu ein (200k Token = 3-5 min). Jeder Block
+ * bleibt fest an seiner Nachricht, damit der Prefix ueber die ganze Session gleich
+ * bleibt; die Datei haelt das auch ueber Plugin-Reloads und Neustarts.
  *
  * Endpoint + Token kommen aus der ai-rem-Client-Konfiguration
  * (~/.config/ai-rem/client.json + keyring/device-token), dieselbe Quelle wie die
@@ -37,7 +42,7 @@
  * automatisch — eine Registrierung wie in ~/.claude/settings.json ist nicht nötig.
  */
 
-import { readFileSync, realpathSync } from "node:fs"
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -51,6 +56,7 @@ const CLIENT_JSON = join(HOME, ".config", "ai-rem", "client.json")
 const TOKEN_FILE = join(HOME, ".config", "ai-rem", "keyring", process.env.AI_REM_KEYCHAIN_ACCOUNT || "device-token")
 const CONTEXT_MAP = join(HOME, ".claude", "context-map.json")
 const ACTIVE_CONTEXT = join(HOME, ".claude", ".active-context")
+const BLOCK_DIR = join(HOME, ".cache", "ai-rem", "opencode-discovery")
 
 const TOOLS_FIRST =
   "<tools-first>Vor jedem Eigenbau (Bash, Write, Edit, neues Script) zuerst die " +
@@ -138,6 +144,22 @@ export function promptSuffix(block: string): string {
   return block.replace(TOOLS_FIRST, "").trim()
 }
 
+/**
+ * Haengt jeden gemerkten Block an seine User-Nachricht (Match ueber die Message-ID).
+ * content ist ein String oder eine Part-Liste; das Objekt wird ersetzt, nicht mutiert.
+ */
+export function injectBlocks(messages: any[], blocks: Record<string, string>): void {
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i]
+    const block = m?.role === "user" && m.id ? blocks[m.id] : undefined
+    if (!block) continue
+    const content = typeof m.content === "string"
+      ? `${m.content}\n\n${block}`
+      : [...(m.content ?? []), { type: "text", text: `\n\n${block}` }]
+    messages[i] = { ...m, content }
+  }
+}
+
 function clip(text: string): string {
   return (text || "").slice(0, SUMMARY_LEN).trimEnd()
 }
@@ -212,6 +234,17 @@ async function setup(ctx: any): Promise<() => void> {
   const cwd: string = ctx?.location?.directory ?? process.cwd()
   // sessionID → { prompts, system } — system ist der feste Teil fuer event.system.
   const sessions = new Map<string, { prompts: number; system: string }>()
+  // sessionID → { messageID → Block } — lazy aus BLOCK_DIR geladen.
+  const blocks = new Map<string, Record<string, string>>()
+  const blocksFor = (sid: string): Record<string, string> => {
+    let rec = blocks.get(sid)
+    if (!rec) {
+      rec = (readJson(join(BLOCK_DIR, `${sid}.json`)) as Record<string, string>) || {}
+      if (blocks.size > MAX_SESSIONS) blocks.delete(blocks.keys().next().value as string)
+      blocks.set(sid, rec)
+    }
+    return rec
+  }
 
   await ctx.session.hook("prompt", async (event: any) => {
     const sid: string | undefined = event?.sessionID
@@ -239,7 +272,17 @@ async function setup(ctx: any): Promise<() => void> {
       if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value as string)
       sessions.set(sid, { prompts, system: TOOLS_FIRST })
       const extra = promptSuffix(block)
-      if (extra && event.prompt) event.prompt.text = `${event.prompt.text}\n\n${extra}`
+      const mid: string | undefined = event?.messageID
+      if (extra && mid) {
+        const rec = blocksFor(sid)
+        rec[mid] = extra
+        try {
+          mkdirSync(BLOCK_DIR, { recursive: true })
+          writeFileSync(join(BLOCK_DIR, `${sid}.json`), JSON.stringify(rec))
+        } catch {
+          // Ohne Datei gilt der Block bis zum naechsten Plugin-Reload.
+        }
+      }
     } catch {
       // Niemals den Prompt blockieren — der Hook ist Extras, nicht Teil der Anfrage.
     }
@@ -247,8 +290,10 @@ async function setup(ctx: any): Promise<() => void> {
 
   const unregister = await ctx.session.hook("context", (event: any) => {
     try {
-      const system = sessions.get(event?.sessionID)?.system
+      const sid: string | undefined = event?.sessionID
+      const system = sid ? sessions.get(sid)?.system ?? TOOLS_FIRST : undefined
       if (system) event.system.push({ type: "text", text: system })
+      if (sid && Array.isArray(event.messages)) injectBlocks(event.messages, blocksFor(sid))
     } catch {
       // Hook-Ausnahme darf den Model-Call nicht kippen.
     }

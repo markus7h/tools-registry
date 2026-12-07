@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { promptSuffix, renderBlocks } from "./tool-discovery.ts"
+import { injectBlocks, promptSuffix, renderBlocks } from "./tool-discovery.ts"
 
 const long = "x".repeat(300)
 
@@ -53,4 +53,20 @@ test("promptSuffix: wechselnder Teil ohne tools-first (System-Prompt bleibt fest
   assert.ok(!suffix.includes("<tools-first>"), "Kernregel bleibt im System-Prompt")
   assert.match(suffix, /<available-tools>/)
   assert.equal(promptSuffix(renderBlocks({}, "private", true, false)), "<active-context>private</active-context>")
+})
+
+test("injectBlocks: Block nur an seine User-Nachricht, String- und Part-Content", () => {
+  const parts = [{ type: "text", text: "frage" }]
+  const msgs = [
+    { id: "m1", role: "user", content: parts },
+    { id: "a1", role: "assistant", content: "antwort" },
+    { id: "m2", role: "user", content: "noch was" },
+    { id: "m3", role: "user", content: "ohne block" },
+  ]
+  injectBlocks(msgs, { m1: "<b1/>", m2: "<b2/>", a1: "<nie/>" })
+  assert.deepEqual(msgs[0].content, [{ type: "text", text: "frage" }, { type: "text", text: "\n\n<b1/>" }])
+  assert.equal(parts.length, 1, "Original-Parts unveraendert (nichts wird persistiert)")
+  assert.equal(msgs[1].content, "antwort", "Assistant bleibt unberuehrt")
+  assert.equal(msgs[2].content, "noch was\n\n<b2/>")
+  assert.equal(msgs[3].content, "ohne block")
 })
