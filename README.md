@@ -108,7 +108,15 @@ siehe oben). Sie erscheinen im selben Katalog, überleben Releases und bleiben p
 
 ## Deployment & Konfiguration
 
-Registry-Server auf dem zentralen Host bauen/deployen (Host via Env oder untracked
+Ohne Repo-Klon aus den Docker-Hub-Images (`magic3arkus/tools-registry`, `magic3arkus/tools-convert`):
+
+```bash
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/markus7h/tools-registry/main/docker-compose.registry.yml
+# .env: TOOLS_REGISTRY_TOKEN oder AI_REM_VERIFY_URL, optional CONVERT_TOKEN, OCR_URL= (leer = OCR aus)
+docker compose up -d
+```
+
+Aus dem Quellcode (Registry + Convert, `docker-compose.build.yml` als Override) auf dem zentralen Host bauen/deployen (Host via Env oder untracked
 `.deploy.env` setzen — `HOST=<ssh-host> REGISTRY_REMOTE_DIR=<pfad>`, optional
 `SCRIPTS_DIR=<host-pfad eigener Scripts>`, `AI_REM_VERIFY_URL=…`; Werte werden in der
 Remote-`.env` ergänzt, nie überschrieben):
