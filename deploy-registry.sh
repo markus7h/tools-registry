@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Deploy des tools-registry Registry-Servers (Teil A) auf den zentralen Host.
+# Deploy des tools-registry Stacks auf den zentralen Host: Registry-Server (Teil A)
+# und Konvertier-Dienst tools-convert (Teil B) in einer docker-compose.yml.
 #
 # Baut lokal (tsc), scp't dist/ + scripts/ (mitgelieferte Scripts, landen im Image)
-# + Build-Kontext nach $HOST:$REMOTE_DIR und baut/recreatet den Container dort.
+# + convert-service/ + Build-Kontext nach $HOST:$REMOTE_DIR und baut/recreatet dort.
 # Eigene Scripts liegen im Volume bzw. in SCRIPTS_DIR und werden nie angefasst.
 #
 # Konfiguration via Env oder optionaler untracked .deploy.env:
 #   HOST=<ssh-host> REGISTRY_REMOTE_DIR=<pfad> SCRIPTS_DIR=<host-pfad> ./deploy-registry.sh
-# Wichtig: eigenes Verzeichnis je Dienst (siehe deploy-convert.sh) — nie dasselbe
-# REMOTE_DIR für Registry und Convert verwenden.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -42,9 +41,12 @@ scp -qr scripts "${HOST}:${REMOTE_DIR}/scripts"
 scp -q docker-compose.registry.yml "${HOST}:${REMOTE_DIR}/docker-compose.yml"
 ssh "${HOST}" "rm -rf ${REMOTE_DIR}/dist"
 scp -qr dist "${HOST}:${REMOTE_DIR}/dist"
+ssh "${HOST}" "mkdir -p ${REMOTE_DIR}/convert-service"
+scp -q convert-service/server.py convert-service/theme.css convert-service/ocria_prompt.txt convert-service/Dockerfile \
+       "${HOST}:${REMOTE_DIR}/convert-service/"
 
 echo "→ .env auf ${HOST}:${REMOTE_DIR} ergänzen (nur lokal gesetzte Werte, Rest bleibt)"
-for k in SCRIPTS_DIR TOOLS_REGISTRY_TOKEN AI_REM_VERIFY_URL; do
+for k in SCRIPTS_DIR TOOLS_REGISTRY_TOKEN AI_REM_VERIFY_URL CONVERT_TOKEN CONVERT_PORT OCR_URL; do
   if [ -n "${!k:-}" ]; then env_set "$k" "${!k}"; fi
 done
 
@@ -54,4 +56,4 @@ ssh "${HOST}" "cd ${REMOTE_DIR} && docker compose up -d --build" 2>&1 \
   | tail -20
 
 echo "→ container status"
-ssh "${HOST}" "docker ps --filter name=tools-registry --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'"
+ssh "${HOST}" "docker ps --filter name=tools-registry --filter name=tools-convert --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'"

@@ -38,7 +38,7 @@ kommt aus `manifest.name` (das der Client lokal aus dem Cache liest).
 Manche Tools brauchen schwere Helfer (Chromium, LibreOffice, WeasyPrint, poppler). Die würden
 sonst **auf jedem Client** liegen müssen — denn Scripts laufen Client-lokal, nicht im
 Registry-Container. Stattdessen bündelt ein **zustandsloser Konvertier-Dienst** (`convert-service/`,
-eigener Container auf dem zentralen Host) diese Helfer an **einem** Ort. Die Scripts sind dann
+eigener Container im selben Compose-Stack wie die Registry) diese Helfer an **einem** Ort. Die Scripts sind dann
 **dünne curl-Wrapper**: lokale Datei rein → fertige Datei raus.
 
 ```
@@ -58,12 +58,10 @@ run.sh = curl-Wrapper   --POST Datei-->    tools-convert (Docker)
   (Metadaten in `X-Converter`/`X-Warning`), `POST /pdf_to_text?layout=&ocr=` (Scans per OCRia-1, siehe `convert-service/README.md`), `GET /health`.
 - Diese Tools nutzen den Dienst: `html_to_pdf`, `md_to_pdf`, `docx_to_pdf`, `pdf_to_text`.
 
-Deploy (Host via Env oder untracked `.deploy.env`):
-
-```bash
-HOST=my-host ./deploy-convert.sh    # scp convert-service/ → docker compose up -d --build
-# Endpoint: http://<host>:3459  (Host-Port; 3458 = mykeyvault-mcp auf mystorage)
-```
+Der Dienst ist Teil von `docker-compose.registry.yml` und wird mit `./deploy-registry.sh`
+ausgerollt (siehe [Deployment](#deployment--konfiguration)). Releases pushen ihn als
+`magic3arkus/tools-convert` neben `magic3arkus/tools-registry` nach Docker Hub.
+Endpoint: `http://<host>:3459` (Host-Port; 3458 = mykeyvault-mcp auf mystorage).
 
 ## Ein Script anlegen
 
@@ -116,7 +114,7 @@ Registry-Server auf dem zentralen Host bauen/deployen (Host via Env oder untrack
 Remote-`.env` ergänzt, nie überschrieben):
 
 ```bash
-HOST=my-host ./deploy-registry.sh   # tsc → scp → docker compose up -d --build
+HOST=my-host ./deploy-registry.sh   # tsc → scp → docker compose up -d --build (Registry + Convert)
 # Endpoint: http://<host>:3457  (/health, /registry, /registry/file)
 ```
 

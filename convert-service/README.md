@@ -60,6 +60,6 @@ Regressionstest für Tabellen über mehrere Seiten (braucht `pdftotext`):
 python3 convert-service/test_tables.py http://localhost:3458
 ```
 
-Deploy auf den zentralen Host: `../deploy-convert.sh` (siehe Haupt-README).
+Deploy auf den zentralen Host: zusammen mit der Registry per `../deploy-registry.sh` (siehe Haupt-README).
 
 > **Sicherheit:** nur im vertrauenswürdigen LAN binden, nie öffentlich. `CONVERT_TOKEN` setzen.
