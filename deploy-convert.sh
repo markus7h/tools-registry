@@ -22,7 +22,7 @@ REMOTE_DIR="${CONVERT_REMOTE_DIR:-tools-convert}"
 echo "→ scp convert-service nach ${HOST}:${REMOTE_DIR}"
 ssh "${HOST}" "mkdir -p ${REMOTE_DIR}/convert-service"
 scp -q docker-compose.convert.yml "${HOST}:${REMOTE_DIR}/docker-compose.yml"
-scp -q convert-service/server.py convert-service/theme.css convert-service/Dockerfile \
+scp -q convert-service/server.py convert-service/theme.css convert-service/ocria_prompt.txt convert-service/Dockerfile \
        "${HOST}:${REMOTE_DIR}/convert-service/"
 
 if [ -n "${CONVERT_TOKEN:-}" ]; then

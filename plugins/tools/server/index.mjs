@@ -37399,7 +37399,7 @@ async function executeScript(script, inputs, run) {
       cwd: script.dir,
       env,
       maxBuffer: 10 * 1024 * 1024,
-      timeout: Number(process.env.TOOLS_SCRIPT_TIMEOUT_MS ?? 6e4)
+      timeout: Number(script.manifest.timeout_ms ?? process.env.TOOLS_SCRIPT_TIMEOUT_MS ?? 6e4)
     });
     const outputs = await readOutputs(run.dir);
     return {
