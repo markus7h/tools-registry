@@ -2,6 +2,7 @@
 import { McpServer, type RegisteredTool } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { loadScripts, inputsToZodShape, LoadedScript } from "./script-loader.js";
@@ -22,10 +23,29 @@ const CACHE_DIR = registryCacheDir();
 const SOURCE_DIR = REGISTRY_URL ? CACHE_DIR : LOCAL_SCRIPTS_DIR;
 const POLL_MS = Number(process.env.TOOLS_POLL_MS ?? 5000);
 
+/**
+ * Version zur Laufzeit statt hartgeschrieben: eine gemeldete Zahl, die neben
+ * package.json, Plugin-Manifest und Git-Tag wegdriften kann, ist wertlos (mykeyvault#17).
+ * `dist/index.js` (Container, `npm start`) findet das Repo-package.json, der
+ * Plugin-Bundle `plugins/tools/server/index.mjs` nur sein Plugin-Manifest.
+ */
+function serverVersion(): string {
+  const req = createRequire(import.meta.url);
+  for (const source of ["../package.json", "../.claude-plugin/plugin.json"]) {
+    try {
+      const v = (req(source) as { version?: unknown }).version;
+      if (typeof v === "string" && v) return v;
+    } catch {
+      /* nächste Quelle */
+    }
+  }
+  return "unbekannt";
+}
+
 const newServer = () =>
   new McpServer({
     name: "tools-registry",
-    version: "0.1.0",
+    version: serverVersion(),
   });
 let server = newServer();
 
