@@ -1,9 +1,8 @@
+# Stack aus den Docker-Hub-Images: kein Repo-Klon noetig. Aus dem Quellcode bauen
+# (deploy-registry.sh) legt docker-compose.build.yml als Override darueber.
 services:
   tools-registry:
-    image: tools-registry:latest
-    build:
-      context: .
-      dockerfile: Dockerfile.registry
+    image: magic3arkus/tools-registry:latest
     container_name: tools-registry
     restart: unless-stopped
     ports:
@@ -27,10 +26,7 @@ services:
       start_period: 5s
 
   tools-convert:
-    image: tools-convert:latest
-    build:
-      context: ./convert-service
-      dockerfile: Dockerfile
+    image: magic3arkus/tools-convert:latest
     container_name: tools-convert
     restart: unless-stopped
     ports:

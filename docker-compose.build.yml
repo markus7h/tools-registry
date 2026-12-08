@@ -1,0 +1,11 @@
+# Override fuer deploy-registry.sh: baut beide Images aus dem Quellcode statt sie
+# von Docker Hub zu ziehen (lokale Tags, damit ein Pull sie nicht ueberschreibt).
+services:
+  tools-registry:
+    image: tools-registry:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.registry
+  tools-convert:
+    image: tools-convert:latest
+    build: ./convert-service

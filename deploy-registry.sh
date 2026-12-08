@@ -39,6 +39,8 @@ scp -q package.json package-lock.json Dockerfile.registry "${HOST}:${REMOTE_DIR}
 ssh "${HOST}" "rm -rf ${REMOTE_DIR}/scripts"
 scp -qr scripts "${HOST}:${REMOTE_DIR}/scripts"
 scp -q docker-compose.registry.yml "${HOST}:${REMOTE_DIR}/docker-compose.yml"
+# Compose laedt docker-compose.override.yml automatisch: bauen statt Docker-Hub-Images.
+scp -q docker-compose.build.yml "${HOST}:${REMOTE_DIR}/docker-compose.override.yml"
 ssh "${HOST}" "rm -rf ${REMOTE_DIR}/dist"
 scp -qr dist "${HOST}:${REMOTE_DIR}/dist"
 ssh "${HOST}" "mkdir -p ${REMOTE_DIR}/convert-service"
