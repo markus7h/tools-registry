@@ -37268,6 +37268,7 @@ function toError(value) {
 
 // src/index.ts
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { dirname as dirname2, join as join5 } from "node:path";
 
 // src/script-loader.ts
@@ -37625,9 +37626,20 @@ var LOCAL_SCRIPTS_DIR = process.env.TOOLS_SCRIPTS_DIR ?? join5(PROJECT_ROOT, "sc
 var CACHE_DIR = registryCacheDir();
 var SOURCE_DIR = REGISTRY_URL ? CACHE_DIR : LOCAL_SCRIPTS_DIR;
 var POLL_MS = Number(process.env.TOOLS_POLL_MS ?? 5e3);
+function serverVersion() {
+  const req = createRequire(import.meta.url);
+  for (const source of ["../package.json", "../.claude-plugin/plugin.json"]) {
+    try {
+      const v = req(source).version;
+      if (typeof v === "string" && v) return v;
+    } catch {
+    }
+  }
+  return "unbekannt";
+}
 var newServer = () => new McpServer({
   name: "tools-registry",
-  version: "0.1.0"
+  version: serverVersion()
 });
 var server = newServer();
 var scriptsByName = /* @__PURE__ */ new Map();

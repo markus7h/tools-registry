@@ -119,6 +119,18 @@ HOST=my-host ./deploy-registry.sh   # tsc → scp → docker compose up -d --bui
 # Endpoint: http://<host>:3457  (/health, /registry, /registry/file)
 ```
 
+Jeder Zugriff, der die Auth passiert hat, steht auf stderr: der ai-rem-Gerätetoken mit dem
+Namen, den ai-rem meldet, der geteilte Token als `service`, ohne Auth-Modus als `-`.
+
+```
+[tools-registry] access user=markus aktion=catalog
+[tools-registry] access user=service aktion=file item=docx-to-pdf
+```
+
+Der Katalog-Poll (alle 5 s) meldet nur die erste Antwort je (Nutzer, Katalogversion),
+abgelehnte Zugriffe bleiben ungeprotokolliert — sonst läuft ein falsch bestückter Client
+das Protokoll voll.
+
 Client: als Plugin `tools@tools-registry` einrichten (siehe
 [Setup: tools-Server als Plugin](#setup-tools-server-als-plugin-statt-direktem-mcp-eintrag)) —
 `registry_url` setzt den Registry-Modus, das Token kommt zur Laufzeit über `ai-rem run`.
@@ -128,7 +140,7 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | Variable | Wirkung |
 |---|---|
 | `TOOLS_REGISTRY_URL` | aktiviert den Registry-Client (Katalog-Quelle). Ungesetzt → lokales `scripts/`. |
-| `AI_REM_VERIFY_URL` | Server: prüft Bearer-Tokens bei ai-rem (`http://<ai-rem>:3456/api/token/verify`). Jede Person nutzt ihren ai-rem-Gerätetoken; `ai-rem token revoke` sperrt auch die Registry (Cache 60 s). Ist ai-rem nicht erreichbar, gibt es 401. |
+| `AI_REM_VERIFY_URL` | Server: prüft Bearer-Tokens bei ai-rem (`http://<ai-rem>:3456/api/token/verify`). Jede Person nutzt ihren ai-rem-Gerätetoken; `ai-rem token revoke` sperrt auch die Registry (Cache 60 s). Ist ai-rem nicht erreichbar, gibt es 401. Im Access-Protokoll steht der Nutzername aus der ai-rem-Antwort. |
 | `TOOLS_REGISTRY_TOKEN` | Shared Bearer-Token (Übergang, parallel zu `AI_REM_VERIFY_URL` gültig). Server: alle Endpoints außer `/health` verlangen `Authorization: Bearer <token>`; ohne Token **und** ohne `AI_REM_VERIFY_URL` startet der Server nicht (lokal ohne Auth: `TOOLS_REGISTRY_ALLOW_NO_AUTH=1`). Client: hat Vorrang vor `AI_REM_TOKEN`. |
 | `AI_REM_TOKEN` | Client: ai-rem-Gerätetoken als Bearer (Plugin setzt es per `ai-rem token`). |
 | `TOOLS_SCRIPTS_DIR` | lokales Script-Verzeichnis (Dev-Fallback); im Registry-Server die mitgelieferte Ebene (Image: `/app/scripts`). |

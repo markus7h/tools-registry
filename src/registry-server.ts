@@ -38,7 +38,7 @@ const ALLOW_NO_AUTH = process.env.TOOLS_REGISTRY_ALLOW_NO_AUTH === "1";
 // Persönliche ai-rem-Token, z.B. http://mystorage:3456/api/token/verify. Static-Token
 // bleibt parallel gültig, bis alle Clients umgestellt sind.
 const AI_REM_VERIFY_URL = process.env.AI_REM_VERIFY_URL?.trim();
-const aiRemOk = AI_REM_VERIFY_URL ? aiRemVerifier(AI_REM_VERIFY_URL) : async () => false;
+const aiRemUser = AI_REM_VERIFY_URL ? aiRemVerifier(AI_REM_VERIFY_URL) : async () => null;
 if (!TOKEN && !AI_REM_VERIFY_URL && !ALLOW_NO_AUTH) {
   console.error("TOOLS_REGISTRY_TOKEN/AI_REM_VERIFY_URL fehlt — Start verweigert (lokal ohne Auth: TOOLS_REGISTRY_ALLOW_NO_AUTH=1)");
   process.exit(1);
@@ -115,6 +115,20 @@ function send(res: ServerResponse, status: number, body: string | Buffer, type =
   res.end(body);
 }
 
+/**
+ * Protokoll wie vault-api: eine Zeile je Zugriff, der die Auth passiert hat —
+ * `access user=… aktion=… item=…`, nie ein Token. Abgelehnte Zugriffe (401) bleiben
+ * ungeprotokolliert: ein falsch bestückter Client pollt alle 5s und würde die
+ * Container-Logs zulaufen lassen.
+ */
+function access(user: string, aktion: string, item = "") {
+  process.stderr.write(`[tools-registry] access user=${user} aktion=${aktion}${item ? ` item=${item}` : ""}\n`);
+}
+
+// Der Katalog-Poll kommt alle 5s wieder, gemeldet wird er nur einmal je (Nutzer,
+// Katalogversion) — sonst ist das Protokoll nach einem Tag unbrauchbar.
+const loggedCatalog = new Set<string>();
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 
@@ -123,15 +137,24 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (url.pathname === "/health") return send(res, 200, "ok", "text/plain");
 
   // Auth außer /health; ohne Token nur mit TOOLS_REGISTRY_ALLOW_NO_AUTH=1 offen.
+  // user: Person aus ai-rem, "service" für den geteilten Token, "-" ohne Auth-Modus.
   const auth = req.headers.authorization;
-  if (!ALLOW_NO_AUTH && !bearerOk(auth, TOKEN) && !(await aiRemOk(auth))) {
-    return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+  let user = "-";
+  if (!ALLOW_NO_AUTH) {
+    user = bearerOk(auth, TOKEN) ? "service" : (await aiRemUser(auth)) ?? "";
+    if (!user) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
   }
 
   if (url.pathname === "/registry") {
     const cat = await getCatalog();
     const etag = `"${cat.version}"`;
     if (req.headers["if-none-match"] === etag) return send(res, 304, "", "application/json", { ETag: etag });
+    const seen = `${user}|${cat.version}`;
+    if (!loggedCatalog.has(seen)) {
+      if (loggedCatalog.size > 500) loggedCatalog.clear();
+      loggedCatalog.add(seen);
+      access(user, "catalog");
+    }
     return send(res, 200, JSON.stringify(cat), "application/json", { ETag: etag });
   }
 
@@ -148,6 +171,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     try {
       const buf = await readFile(target);
+      access(user, "file", script);
       return send(res, 200, buf, "application/octet-stream");
     } catch {
       return send(res, 404, JSON.stringify({ error: "not found" }));

@@ -35,26 +35,31 @@ assert.ok(!bearerOk(undefined, "s3cret"), "ohne Header abgewiesen");
 assert.ok(!bearerOk("Bearer ", undefined), "ohne Token nie ok");
 assert.ok(!bearerOk("Bearer ", ""), "leeres Token nie ok");
 
-// ai-rem-Verifier: 200/401 gecacht, Netzfehler/5xx fail closed, ohne Bearer kein Call
+// ai-rem-Verifier: 200/401 gecacht, Netzfehler/5xx fail closed, ohne Bearer kein Call.
+// Der Nutzername aus {user, admin} geht ins Access-Protokoll der Registry ein.
 let calls = 0;
 const fake = (async (_u: unknown, init?: RequestInit) => {
   calls++;
   const h = (init?.headers as Record<string, string>).Authorization;
   if (h === "Bearer boom") throw new Error("down");
   if (h === "Bearer err") return new Response("", { status: 500 });
-  return new Response("", { status: h === "Bearer good" ? 200 : 401 });
+  if (h === "Bearer ohne-body") return new Response("", { status: 200 });
+  const body = h === "Bearer good" ? { user: "markus", admin: true } : { user: null, admin: false };
+  return new Response(JSON.stringify(body), { status: h === "Bearer good" ? 200 : 401 });
 }) as typeof fetch;
 const verify = aiRemVerifier("http://ai-rem.test/api/token/verify", fake);
-assert.ok(await verify("Bearer good"), "gueltiges ai-rem-Token ok");
-assert.ok(await verify("Bearer good"), "zweiter Aufruf ok");
+assert.equal(await verify("Bearer good"), "markus", "gueltiges ai-rem-Token: Nutzername");
+assert.equal(await verify("Bearer good"), "markus", "zweiter Aufruf aus dem Cache");
 assert.equal(calls, 1, "Ergebnis gecacht");
-assert.ok(!(await verify("Bearer bad")), "401 abgewiesen");
-assert.ok(!(await verify("Bearer boom")), "ai-rem down = abgewiesen");
-assert.ok(!(await verify("Bearer err")), "5xx abgewiesen");
+assert.equal(await verify("Bearer ohne-body"), "unbekannt", "200 ohne Body: Zugang, aber ohne Namen");
+assert.equal(await verify("Bearer bad"), null, "401 abgewiesen");
+assert.equal(await verify("Bearer boom"), null, "ai-rem down = abgewiesen");
+assert.equal(await verify("Bearer err"), null, "5xx abgewiesen");
 const before = calls;
-assert.ok(!(await verify("Bearer boom")), "Netzfehler nicht gecacht");
+assert.equal(await verify("Bearer boom"), null, "Netzfehler nicht gecacht");
 assert.equal(calls, before + 1, "Netzfehler erneut gefragt");
-assert.ok(!(await verify(undefined)) && !(await verify("Basic x")), "ohne Bearer abgewiesen");
+assert.equal(await verify(undefined), null, "ohne Header abgewiesen");
+assert.equal(await verify("Basic x"), null, "falsches Schema abgewiesen");
 assert.equal(calls, before + 1, "ohne Bearer kein Call an ai-rem");
 
 console.log("ok: security self-checks passed");

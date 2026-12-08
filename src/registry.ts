@@ -42,27 +42,42 @@ export function isInside(dir: string, target: string): boolean {
 /**
  * Prüft den Bearer-Header gegen ai-rem (GET <url> = /api/token/verify): so reicht der
  * persönliche ai-rem-Gerätetoken, und `ai-rem token revoke` sperrt auch die Registry.
- * Ergebnisse (200/401) 60 s gecacht, Netzfehler nicht → ai-rem down = 401 (fail closed).
+ * ai-rem antwortet `{user, admin}` → zurück kommt der Nutzername für das Access-Protokoll,
+ * `null` heißt abgelehnt. Ergebnisse (200/401) 60 s gecacht, Netzfehler nicht →
+ * ai-rem down = 401 (fail closed).
  */
 export function aiRemVerifier(url: string, fetchImpl: typeof fetch = fetch, ttlMs = 60_000) {
-  const cache = new Map<string, { ok: boolean; until: number }>();
-  return async (header: string | undefined): Promise<boolean> => {
-    if (!header?.toLowerCase().startsWith("bearer ")) return false;
+  const cache = new Map<string, { user: string | null; until: number }>();
+  return async (header: string | undefined): Promise<string | null> => {
+    if (!header?.toLowerCase().startsWith("bearer ")) return null;
     const key = createHash("sha256").update(header).digest("hex");
     const hit = cache.get(key);
-    if (hit && hit.until > Date.now()) return hit.ok;
-    let ok: boolean;
+    if (hit && hit.until > Date.now()) return hit.user;
+    let user: string | null;
     try {
       const res = await fetchImpl(url, { headers: { Authorization: header }, signal: AbortSignal.timeout(5000) });
-      if (res.status !== 200 && res.status !== 401) return false;
-      ok = res.status === 200;
+      if (res.status !== 200 && res.status !== 401) return null;
+      user = res.status === 200 ? await userName(res) : null;
     } catch {
-      return false;
+      return null;
     }
     if (cache.size > 1000) cache.clear(); // grobe Obergrenze gegen Token-Spam
-    cache.set(key, { ok, until: Date.now() + ttlMs });
-    return ok;
+    cache.set(key, { user, until: Date.now() + ttlMs });
+    return user;
   };
+}
+
+/**
+ * Nutzername aus der Verifier-Antwort. Ein 200 entscheidet den Zugang, der Name ist nur
+ * Protokoll: ohne oder mit kaputtem Body bleibt der Zugriff erlaubt, `unbekannt` steht in der Zeile.
+ */
+async function userName(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { user?: unknown };
+    return typeof body.user === "string" && body.user ? body.user : "unbekannt";
+  } catch {
+    return "unbekannt";
+  }
 }
 
 export function bearerOk(header: string | undefined, token: string | undefined): boolean {
