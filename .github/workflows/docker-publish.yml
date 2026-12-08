@@ -48,6 +48,16 @@ jobs:
             magic3arkus/tools-registry:${{ steps.meta.outputs.version }}
             magic3arkus/tools-registry:latest
 
+      - name: Build and push tools-convert
+        uses: docker/build-push-action@v6
+        with:
+          context: convert-service
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            magic3arkus/tools-convert:${{ steps.meta.outputs.version }}
+            magic3arkus/tools-convert:latest
+
       - name: Update Docker Hub description
         run: |
           TOKEN=$(curl -s -X POST "https://hub.docker.com/v2/users/login" \
