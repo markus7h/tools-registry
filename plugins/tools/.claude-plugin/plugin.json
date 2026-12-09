@@ -1,7 +1,7 @@
 {
   "name": "tools",
   "description": "tools-registry Script-Runner (stdio, Auth mit dem ai-rem-Gerätetoken) + Skill tools-registry (Tool-Katalog als Trigger)",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "author": { "name": "Markus" },
   "userConfig": {
     "registry_url": { "type": "string", "title": "TOOLS_REGISTRY_URL", "description": "URL des Registry-Servers" }
