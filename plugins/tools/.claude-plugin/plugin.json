@@ -4,12 +4,17 @@
   "version": "1.6.5",
   "author": { "name": "Markus" },
   "userConfig": {
-    "registry_url": { "type": "string", "title": "TOOLS_REGISTRY_URL", "description": "URL des Registry-Servers" }
+    "registry_url": {
+      "type": "string",
+      "title": "TOOLS_REGISTRY_URL",
+      "description": "URL des Registry-Servers. Default: die lokal gehostete Registry auf ki-dienste (nur im b-imtec-Netz bzw. VPN, Caddy-Wurzel siehe NODE_EXTRA_CA_CERTS).",
+      "default": "https://10.20.0.3/registry"
+    }
   },
   "mcpServers": {
     "tools": {
       "command": "/bin/sh",
-      "args": ["-c", "cd \"$HOME\" && export AI_REM_TOKEN=\"$(ai-rem token)\" && exec \"$0\" \"$@\"", "node", "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
+      "args": ["-c", "cd \"$HOME\" && export AI_REM_TOKEN=\"$(ai-rem token)\"; [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.config/ai-rem/ki-dienste-caddy-root.crt\" ] && export NODE_EXTRA_CA_CERTS=\"$HOME/.config/ai-rem/ki-dienste-caddy-root.crt\"; exec \"$0\" \"$@\"", "node", "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
       "env": { "TOOLS_REGISTRY_URL": "${user_config.registry_url}" }
     }
   }

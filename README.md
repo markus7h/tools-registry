@@ -141,7 +141,10 @@ das Protokoll voll.
 
 Client: als Plugin `tools@tools-registry` einrichten (siehe
 [Setup: tools-Server als Plugin](#setup-tools-server-als-plugin-statt-direktem-mcp-eintrag)) —
-`registry_url` setzt den Registry-Modus, das Token kommt zur Laufzeit über `ai-rem run`.
+`registry_url` und `TOOLS_CONVERT_URL` haben Defaults auf die lokal gehosteten Dienste
+(ki-dienste, `https://10.20.0.3/registry` bzw. `/convert`), das Token kommt zur Laufzeit über
+`ai-rem run`. Nötig ist damit nur noch ai-rem selbst; Rechner, die woanders stehen, setzen
+`registry_url` (Claude-Code-Config bzw. `~/.config/opencode/tools-registry.json`).
 
 ### Relevante Env-Variablen
 
@@ -161,7 +164,7 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | `TOOLS_SCRIPT_TIMEOUT_MS` | Hard-Timeout je Script-Ausführung (Default `60000`). |
 | `TOOLS_RUN_TTL_MS` | Max-Alter eines Run-Dirs; ältere werden beim Start entfernt (Default `86400000` = 24h). |
 | `PORT` / `HOST` | Registry-Server (Default `3457` / `0.0.0.0`). |
-| `TOOLS_CONVERT_URL` | Basis-URL des Konvertier-Dienstes für die curl-Wrapper (Default `http://192.168.2.15:3459`). Override braucht Eintrag in `TOOLS_SCRIPT_ENV_PASSTHROUGH`. |
+| `TOOLS_CONVERT_URL` | Basis-URL des Konvertier-Dienstes für die curl-Wrapper (Default `https://10.20.0.3/convert`, lokal gehostet). Override braucht Eintrag in `TOOLS_SCRIPT_ENV_PASSTHROUGH`. |
 | `TOOLS_CONVERT_TOKEN` | Bearer-Token, das die Wrapper an den Dienst schicken (muss `CONVERT_TOKEN` des Dienstes entsprechen). |
 | `CONVERT_TOKEN` / `CONVERT_PORT` | Konvertier-Dienst: optionales Bearer-Token (leer = aus) / Host-Port (Default `3459`; 3458 belegt). |
 
@@ -352,10 +355,16 @@ liegt gebündelt im Plugin (`plugins/tools/server/index.mjs`, eine Datei ohne
 
 ```bash
 claude plugin marketplace add markus7h/tools-registry
-claude plugin install tools@tools-registry --scope user \
-  --config registry_url=http://<registry-host>:3457   # Token kommt per ai-rem run aus mykeyvault
+claude plugin install tools@tools-registry --scope user
 claude mcp remove tools -s user   # alten Direkt-Eintrag entfernen, sonst läuft der Server doppelt
+# Rechner ausserhalb des b-imtec-Netzes: --config registry_url=https://<registry-host>/registry
 ```
+
+Der Launcher des Plugins setzt zwei Dinge selbst, damit es ohne Client-Config läuft: den
+ai-rem-Gerätetoken (`ai-rem token`) und `NODE_EXTRA_CA_CERTS` auf `~/.config/ai-rem/ki-dienste-caddy-root.crt`
+(die ai-rem install anlegt), wenn die Variable noch nicht gesetzt ist. Node vertraut dem
+macOS-Schlüsselbund nicht, curl und die Scripts dagegen schon — ohne diese Zeile scheitert der
+Katalogabruf an `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (gemessen 09.12.2026).
 
 Update-Flow nach Script-/Manifest-Änderung:
 

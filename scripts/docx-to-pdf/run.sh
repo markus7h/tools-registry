@@ -11,7 +11,7 @@ if [[ ! -f "$INPUT_DOCX_PATH" ]]; then
   exit 2
 fi
 
-SVC="${TOOLS_CONVERT_URL:-http://192.168.2.15:3459}"
+SVC="${TOOLS_CONVERT_URL:-https://10.20.0.3/convert}"
 
 if [[ -n "${INPUT_OUTPUT_PATH:-}" ]]; then
   pdf_out="$INPUT_OUTPUT_PATH"
