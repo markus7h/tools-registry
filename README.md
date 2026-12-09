@@ -142,7 +142,7 @@ das Protokoll voll.
 Client: als Plugin `tools@tools-registry` einrichten (siehe
 [Setup: tools-Server als Plugin](#setup-tools-server-als-plugin-statt-direktem-mcp-eintrag)) —
 `registry_url` und `TOOLS_CONVERT_URL` haben Defaults auf die lokal gehosteten Dienste
-(ki-dienste, `https://10.20.0.3/registry` bzw. `/convert`), das Token kommt zur Laufzeit über
+(ki-dienste, `https://10.20.0.3` bzw. `https://10.20.0.3/convert`), das Token kommt zur Laufzeit über
 `ai-rem run`. Nötig ist damit nur noch ai-rem selbst; Rechner, die woanders stehen, setzen
 `registry_url` (Claude-Code-Config bzw. `~/.config/opencode/tools-registry.json`).
 
@@ -357,7 +357,7 @@ liegt gebündelt im Plugin (`plugins/tools/server/index.mjs`, eine Datei ohne
 claude plugin marketplace add markus7h/tools-registry
 claude plugin install tools@tools-registry --scope user
 claude mcp remove tools -s user   # alten Direkt-Eintrag entfernen, sonst läuft der Server doppelt
-# Rechner ausserhalb des b-imtec-Netzes: --config registry_url=https://<registry-host>/registry
+# Rechner ausserhalb des b-imtec-Netzes: --config registry_url=https://<registry-host>
 ```
 
 Der Launcher des Plugins setzt zwei Dinge selbst, damit es ohne Client-Config läuft: den
