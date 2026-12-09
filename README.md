@@ -55,7 +55,7 @@ run.sh = curl-Wrapper   --POST Datei-->    tools-convert (Docker)
   Local-Fallback, sonst wären die Host-Deps zurück).
 - **Endpunkte** (`convert-service/server.py`, Body = rohe Datei-Bytes, Antwort = Ergebnis-Bytes):
   `POST /html_to_pdf?theme=&landscape=&wait_ms=`, `POST /md_to_pdf?design=`, `POST /docx_to_pdf`
-  (Metadaten in `X-Converter`/`X-Warning`), `POST /pdf_to_text?layout=&ocr=` (Scans per OCRia-1, siehe `convert-service/README.md`), `GET /health`.
+  (Metadaten in `X-Converter`/`X-Warning`), `POST /pdf_to_text?layout=&ocr=` (Scans per Vision-Modell, siehe `convert-service/README.md`), `GET /health`.
 - Diese Tools nutzen den Dienst: `html_to_pdf`, `md_to_pdf`, `docx_to_pdf`, `pdf_to_text`.
 
 Der Dienst ist Teil von `docker-compose.registry.yml` und wird mit `./deploy-registry.sh`
@@ -112,7 +112,8 @@ Ohne Repo-Klon aus den Docker-Hub-Images (`magic3arkus/tools-registry`, `magic3a
 
 ```bash
 curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/markus7h/tools-registry/main/docker-compose.registry.yml
-# .env: TOOLS_REGISTRY_TOKEN oder AI_REM_VERIFY_URL, optional CONVERT_TOKEN, OCR_URL= (leer = OCR aus)
+# .env: TOOLS_REGISTRY_TOKEN oder AI_REM_VERIFY_URL, optional CONVERT_TOKEN;
+# OCR: OCR_URL (leer = OCR aus), OCR_MODEL (Standard general), OCR_API_KEY (Router verlangt ihn)
 docker compose up -d
 ```
 

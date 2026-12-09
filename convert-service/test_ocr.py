@@ -22,11 +22,13 @@ def png(w, h):  # weisses Graustufen-PNG, nur stdlib
 
 
 calls = []
+auth = []
 
 
 class FakeOCR(BaseHTTPRequestHandler):
     def do_POST(self):
         calls.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        auth.append(self.headers.get("Authorization"))
         out = json.dumps({"choices": [{"message": {"content": "```markdown\n# OCR-TEXT\n```"}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(out)))
@@ -40,6 +42,7 @@ class FakeOCR(BaseHTTPRequestHandler):
 srv = HTTPServer(("127.0.0.1", 0), FakeOCR)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 server.OCR_URL = f"http://127.0.0.1:{srv.server_port}/v1"
+server.OCR_API_KEY = "test-token"
 
 img = lambda b: "data:image/png;base64," + base64.b64encode(b).decode()
 html = f"""<style>@page {{ size: A4; margin: 0 }} img {{ width: 210mm; height: 297mm; display: block }}
@@ -59,6 +62,7 @@ assert pages[1] == "# OCR-TEXT", "Scan-Seite muss OCR-Text ohne ```-Rahmen trage
 assert "OCR-TEXT" not in pages[2], "Mini-Scan darf nicht geOCRt werden"
 assert info.get("X-OCR-Pages") == "2" and "Seite 3" in info.get("X-Warning", ""), info
 assert len(calls) == 1 and calls[0]["chat_template_kwargs"] == {"enable_thinking": False}
+assert auth == ["Bearer test-token"], "OCR-Aufruf muss das Bearer-Token aus OCR_API_KEY mitschicken"
 
 out, info = server.pdf_to_text(data, {"ocr": ["off"]})
 assert len(calls) == 1 and "OCR-TEXT" not in out.decode(), "ocr=off darf nichts an die OCR schicken"
