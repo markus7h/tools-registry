@@ -11,7 +11,10 @@ if [[ ! -f "$INPUT_DOCX_PATH" ]]; then
   exit 2
 fi
 
-SVC="${TOOLS_CONVERT_URL:-http://192.168.2.15:3459}"
+# Kommt pro Installation aus der Client-Umgebung: eine feste Adresse im Repo waere die
+# einer bestimmten Site und lief auf allen anderen still ins Leere.
+: "${TOOLS_CONVERT_URL:?nicht gesetzt — Adresse des lokal gehosteten Konvertier-Dienstes in der Client-Konfiguration setzen}"
+SVC="$TOOLS_CONVERT_URL"
 
 if [[ -n "${INPUT_OUTPUT_PATH:-}" ]]; then
   pdf_out="$INPUT_OUTPUT_PATH"
@@ -24,7 +27,7 @@ AUTH=()
 [[ -n "${TOOLS_CONVERT_TOKEN:-}" ]] && AUTH=(-H "Authorization: Bearer ${TOOLS_CONVERT_TOKEN}")
 
 hdr="${TOOLS_RUN_DIR}/hdr"
-code=$(curl -sS "${AUTH[@]}" --data-binary @"$INPUT_DOCX_PATH" \
+code=$(curl -sS ${AUTH[@]+"${AUTH[@]}"} --data-binary @"$INPUT_DOCX_PATH" \
   -D "$hdr" -w '%{http_code}' -o "$pdf_out" \
   "$SVC/docx_to_pdf")
 if [[ "$code" != "200" ]]; then

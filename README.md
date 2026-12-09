@@ -161,7 +161,7 @@ Client: als Plugin `tools@tools-registry` einrichten (siehe
 | `TOOLS_SCRIPT_TIMEOUT_MS` | Hard-Timeout je Script-Ausführung (Default `60000`). |
 | `TOOLS_RUN_TTL_MS` | Max-Alter eines Run-Dirs; ältere werden beim Start entfernt (Default `86400000` = 24h). |
 | `PORT` / `HOST` | Registry-Server (Default `3457` / `0.0.0.0`). |
-| `TOOLS_CONVERT_URL` | Basis-URL des Konvertier-Dienstes für die curl-Wrapper (Default `http://192.168.2.15:3459`). Override braucht Eintrag in `TOOLS_SCRIPT_ENV_PASSTHROUGH`. |
+| `TOOLS_CONVERT_URL` | **Pflicht** in der Client-Umgebung: Basis-URL des bei der Installation gehosteten Konvertier-Dienstes. Die Wrapper haben bewusst keinen Default, eine Site-Adresse im Repo lief auf allen anderen Installationen ins Leere. Registry-seitige Ausführung braucht den Eintrag in `TOOLS_SCRIPT_ENV_PASSTHROUGH`. |
 | `TOOLS_CONVERT_TOKEN` | Bearer-Token, das die Wrapper an den Dienst schicken (muss `CONVERT_TOKEN` des Dienstes entsprechen). |
 | `CONVERT_TOKEN` / `CONVERT_PORT` | Konvertier-Dienst: optionales Bearer-Token (leer = aus) / Host-Port (Default `3459`; 3458 belegt). |
 
