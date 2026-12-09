@@ -244,6 +244,17 @@ automatisch geladen, kein Config-Eintrag und kein Neustart. Prüfen:
 `opencode run "welches Tool wandelt markdown in ein pdf?"` nennt `tool_md_to_pdf`,
 dann injiziert der Hook.
 
+### opencode-TUI: ponytail-Footer
+
+`tools_hook_install` (kind `tui` oder `all`) deployt
+`assets/opencode-tui/ponytail-footer/tui.tsx` nach `~/.config/opencode/ponytail-footer/`.
+Das TUI-Plugin zeigt den aktiven ponytail-Modus (`off`/`lite`/`full`/`ultra`) als
+`🐴 <modus>` im Prompt-Footer; es liest `~/.config/opencode/.ponytail-active`, die das
+ponytail-opencode-Plugin schreibt, und reagiert per `fs.watch` auf Änderungen.
+Anders als `plugin/` lädt opencode TUI-Plugins nur über `~/.config/opencode/cli.json`
+(`"plugins": ["./ponytail-footer"]`); fehlt der Eintrag, meldet der Lauf
+AKTION ERFORDERLICH.
+
 Die **Registrierung** in `~/.claude/settings.json` unter `hooks.UserPromptSubmit` bleibt
 ein einmaliger manueller Schritt (der Installer editiert bewusst keine fremden Hook-Arrays).
 Ist der Hook deployt, aber noch nicht registriert, gibt der Lauf einen prominenten

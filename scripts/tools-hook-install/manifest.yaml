@@ -5,12 +5,15 @@ description: >
   ~/.claude/agents/<name>.md, Skills -> ~/.claude/skills/<name>/, Hooks ->
   ~/.claude/hooks/ (tool-discovery.sh an stabilen Pfad) plus das
   opencode-Pendant assets/hooks/tool-discovery.ts ->
-  ~/.config/opencode/plugin/tool-discovery.ts. mode=check zeigt nur Abweichungen,
-  mode=apply schreibt die Dateien. kind filtert auf agents, skills oder hooks
+  ~/.config/opencode/plugin/tool-discovery.ts, dazu opencode-TUI-Plugins aus
+  assets/opencode-tui/<name>/ -> ~/.config/opencode/<name>/ (z.B. ponytail-footer:
+  zeigt den ponytail-Modus im opencode-Prompt-Footer). mode=check zeigt nur Abweichungen,
+  mode=apply schreibt die Dateien. kind filtert auf agents, skills, hooks oder tui
   (default all). Der Claude-Hook wird nur deployt, nicht in settings.json
   registriert - fehlt der Eintrag, gibt der Lauf einen AKTION-ERFORDERLICH-Block
   aus (registration_pending). Das opencode-Plugin braucht keine Registrierung,
-  opencode lädt den Plugin-Ordner selbst. So lassen sich die hauseigenen Assets
+  opencode lädt den Plugin-Ordner selbst; TUI-Plugins müssen in
+  ~/.config/opencode/cli.json stehen, sonst ebenfalls AKTION ERFORDERLICH. So lassen sich die hauseigenen Assets
   auf jedem System ohne manuelles Kopieren ausrollen.
 exec: ./run.sh
 inputs:
@@ -20,7 +23,7 @@ inputs:
     required: false
   kind:
     type: string
-    description: "all (default), agents, skills oder hooks - schraenkt ein, was ausgeliefert wird"
+    description: "all (default), agents, skills, hooks oder tui - schraenkt ein, was ausgeliefert wird"
     required: false
 outputs:
   changed:
@@ -31,5 +34,5 @@ outputs:
     description: Ob im apply-Modus geschrieben wurde.
   registration_pending:
     type: boolean
-    description: Hook deployt, aber noch nicht in settings.json registriert (manueller Schritt offen).
+    description: Hook/TUI-Plugin deployt, aber noch nicht in settings.json bzw. opencode cli.json registriert (manueller Schritt offen).
 ai_rem_entity: tool_tools_hook_install

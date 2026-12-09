@@ -14,6 +14,7 @@ AGENTS_DST="$HOME/.claude/agents"
 SKILLS_DST="$HOME/.claude/skills"
 HOOKS_DST="$HOME/.claude/hooks"
 OPENCODE_PLUGIN_DST="$HOME/.config/opencode/plugin"
+OPENCODE_DIR="$HOME/.config/opencode"
 SETTINGS="$HOME/.claude/settings.json"
 REPORT="${TOOLS_RUN_DIR}/report.txt"
 
@@ -73,6 +74,20 @@ if want hooks; then
   fi
 fi
 
+# opencode-TUI-Plugins (z.B. ponytail-footer): je ein Ordner nach ~/.config/opencode/<name>/.
+# Anders als plugin/ lädt opencode TUI-Plugins nur, wenn sie in cli.json stehen.
+tui_pending=""
+if want tui && [[ -d "$ASSETS/opencode-tui" ]]; then
+  for dir in "$ASSETS/opencode-tui"/*/; do
+    name="$(basename "$dir")"
+    while IFS= read -r -d '' src; do
+      rel="${src#"$ASSETS/opencode-tui/"}"
+      process_file "$src" "$OPENCODE_DIR/$rel" "opencode/$rel"
+    done < <(find "$dir" -type f -print0)
+    grep -q "\"./$name\"" "$OPENCODE_DIR/cli.json" 2>/dev/null || { tui_pending+=" ./$name"; registration_pending=true; }
+  done
+fi
+
 [[ "$MODE" == "apply" ]] && applied=true
 
 cat > "${TOOLS_RUN_DIR}/outputs.json" << EOF
@@ -92,7 +107,10 @@ cat "$REPORT"
 if [[ "$MODE" != "apply" && "$changed" == "true" ]]; then
   echo "Hinweis: mode=apply ausfuehren, um die Aenderungen zu schreiben."
 fi
-if [[ "$registration_pending" == "true" ]]; then
+if [[ -n "$tui_pending" ]]; then
+  echo "AKTION ERFORDERLICH: in $OPENCODE_DIR/cli.json unter \"plugins\" ergaenzen:$tui_pending"
+fi
+if [[ "$registration_pending" == "true" ]] && ! grep -q "tool-discovery.sh" "$SETTINGS" 2>/dev/null && want hooks; then
   cat <<EOF
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 AKTION ERFORDERLICH: tool-discovery-Hook ist deployt, aber noch NICHT in
