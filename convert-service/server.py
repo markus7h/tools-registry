@@ -310,12 +310,17 @@ def pdf_to_text(body: bytes, q) -> tuple[bytes, dict]:
         return "\f".join(pages).encode(), {"Content-Type": "text/plain; charset=utf-8", **info}
 
 
-# ------------------------------------------------------- OCR-Fallback (OCRia-1)
-# Seiten ohne Textebene (Scans) gehen als 200-DPI-Bild an OCRia-1 (llama.cpp, OpenAI-API).
+# ------------------------------------------------ OCR-Fallback (Vision-LLM)
+# Seiten ohne Textebene (Scans) gehen als 200-DPI-Bild an ein OpenAI-kompatibles
+# Vision-Modell. Standard ist das Router-Modell general (llm.collana.com) — dasselbe
+# Modell, das ai-rem für die Extraktion nutzt; OCRia-1 auf myai bleibt über
+# OCR_URL=http://myai:8090/v1 + OCR_MODEL=ocria-1 erreichbar. OCR_URL leer = Fallback aus.
 # Eval 2026-12-05 (llm-stack README): 200 DPI = Qualität wie 300, schneller; Bilder
 # unter ~100 ppi führen zu erfundenem Text -> solche Seiten werden nicht geOCRt.
 OCR_URL = os.environ.get("OCR_URL", "").rstrip("/")
-OCR_MODEL = os.environ.get("OCR_MODEL", "ocria-1")
+OCR_MODEL = os.environ.get("OCR_MODEL", "general")
+# Bearer-Token für den Router; leer = ohne Auth (passt zu llama.cpp im LAN, der nichts verlangt).
+OCR_API_KEY = os.environ.get("OCR_API_KEY", "")
 OCR_TIMEOUT = int(os.environ.get("OCR_TIMEOUT", "300"))      # je Seite
 OCR_MIN_CHARS = int(os.environ.get("OCR_MIN_CHARS", "50"))   # darunter gilt die Seite als Scan
 OCR_MIN_PPI = int(os.environ.get("OCR_MIN_PPI", "100"))
@@ -343,7 +348,8 @@ def _ocr_page(png: bytes) -> str:
         ],
     }
     req = urllib.request.Request(f"{OCR_URL}/chat/completions", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"})
+                                 {"Content-Type": "application/json",
+                                  **({"Authorization": f"Bearer {OCR_API_KEY}"} if OCR_API_KEY else {})})
     md = json.load(urllib.request.urlopen(req, timeout=OCR_TIMEOUT))["choices"][0]["message"]["content"]
     # Modell rahmt die Antwort in ```markdown ... ``` (laut prompt.txt)
     return re.sub(r"^\s*```(?:markdown)?\s*\n|\n?```\s*$", "", md)

@@ -1,5 +1,5 @@
 name: pdf_to_text
-description: Extrahiert Text aus einer PDF-Datei via pdftotext (poppler, im zentralen Konvertier-Dienst). Gescannte Seiten ohne Textebene werden per OCR (OCRia-1) als Markdown gelesen. Schreibt extracted.txt ins run_dir.
+description: "Extrahiert Text aus einer PDF-Datei via pdftotext (poppler, im zentralen Konvertier-Dienst). Gescannte Seiten ohne Textebene werden per Vision-Modell (Standard: general am LiteLLM-Router) als Markdown gelesen. Schreibt extracted.txt ins run_dir."
 exec: ./run.sh
 inputs:
   pdf_path:
@@ -21,7 +21,7 @@ outputs:
   char_count:
     type: number
     description: Anzahl Zeichen im extrahierten Text.
-# Scans gehen seitenweise an OCRia-1 (~10-40 s je Seite), 60 s Standard reicht nicht
+# Scans gehen seitenweise an das Vision-Modell (Timeout je Seite 300 s), 60 s Standard reicht nicht
 timeout_ms: 1200000
 requires:
   - curl
