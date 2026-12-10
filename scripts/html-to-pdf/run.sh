@@ -11,7 +11,10 @@ if [[ ! -f "$INPUT_HTML_PATH" ]]; then
   exit 2
 fi
 
-SVC="${TOOLS_CONVERT_URL:-http://192.168.2.15:3459}"
+# Kommt pro Installation aus der Client-Umgebung: eine feste Adresse im Repo waere die
+# einer bestimmten Site und lief auf allen anderen still ins Leere.
+: "${TOOLS_CONVERT_URL:?nicht gesetzt — Adresse des lokal gehosteten Konvertier-Dienstes in der Client-Konfiguration setzen}"
+SVC="$TOOLS_CONVERT_URL"
 theme="${INPUT_THEME:-none}"
 landscape="${INPUT_LANDSCAPE:-false}"
 wait_ms="${INPUT_WAIT_MS:-4000}"
@@ -26,7 +29,7 @@ mkdir -p "$(dirname "$pdf_out")"
 AUTH=()
 [[ -n "${TOOLS_CONVERT_TOKEN:-}" ]] && AUTH=(-H "Authorization: Bearer ${TOOLS_CONVERT_TOKEN}")
 
-code=$(curl -sS "${AUTH[@]}" --data-binary @"$INPUT_HTML_PATH" \
+code=$(curl -sS ${AUTH[@]+"${AUTH[@]}"} --data-binary @"$INPUT_HTML_PATH" \
   -w '%{http_code}' -o "$pdf_out" \
   "$SVC/html_to_pdf?theme=${theme}&landscape=${landscape}&wait_ms=${wait_ms}")
 if [[ "$code" != "200" ]]; then

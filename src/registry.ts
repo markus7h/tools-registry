@@ -21,6 +21,11 @@ export interface RegistryCatalogEntry {
 export interface RegistryCatalog {
   version: string;
   scripts: RegistryCatalogEntry[];
+  /**
+   * Settings dieser Installation (z. B. TOOLS_CONVERT_URL), die der Client an jede
+   * Script-Ausführung weitergibt. Ein Setting je Installation, nicht je Client.
+   */
+  env?: Record<string, string>;
 }
 
 const DEFAULT_CACHE = join(homedir(), ".cache", "tools-registry", "scripts");

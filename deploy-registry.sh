@@ -48,7 +48,7 @@ scp -q convert-service/server.py convert-service/theme.css convert-service/ocria
        "${HOST}:${REMOTE_DIR}/convert-service/"
 
 echo "→ .env auf ${HOST}:${REMOTE_DIR} ergänzen (nur lokal gesetzte Werte, Rest bleibt)"
-for k in SCRIPTS_DIR TOOLS_REGISTRY_TOKEN AI_REM_VERIFY_URL CONVERT_TOKEN CONVERT_PORT OCR_URL OCR_MODEL OCR_API_KEY; do
+for k in SCRIPTS_DIR TOOLS_REGISTRY_TOKEN AI_REM_VERIFY_URL CONVERT_TOKEN CONVERT_PORT TOOLS_CONVERT_URL OCR_URL OCR_MODEL OCR_API_KEY; do
   if [ -n "${!k:-}" ]; then env_set "$k" "${!k}"; fi
 done
 

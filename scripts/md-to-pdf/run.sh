@@ -11,7 +11,10 @@ if [[ ! -f "$INPUT_MD_PATH" ]]; then
   exit 2
 fi
 
-SVC="${TOOLS_CONVERT_URL:-http://192.168.2.15:3459}"
+# Kommt pro Installation aus der Client-Umgebung: eine feste Adresse im Repo waere die
+# einer bestimmten Site und lief auf allen anderen still ins Leere.
+: "${TOOLS_CONVERT_URL:?nicht gesetzt — Adresse des lokal gehosteten Konvertier-Dienstes in der Client-Konfiguration setzen}"
+SVC="$TOOLS_CONVERT_URL"
 design="${INPUT_DESIGN:-collana}"
 
 if [[ -n "${INPUT_OUTPUT_PATH:-}" ]]; then

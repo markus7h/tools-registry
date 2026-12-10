@@ -56,6 +56,14 @@ async function listFiles(dir: string, base = dir): Promise<string[]> {
   return out;
 }
 
+/**
+ * Einstellungen, die zu DIESER Installation gehören und jeder Client automatisch bekommt —
+ * ein Setting je Installation, nicht je Client. Darin nichts Geheimes: der Katalog ist für
+ * jeden lesbar, der die Auth passiert hat.
+ */
+const INSTALL_ENV: Record<string, string> = {};
+if (process.env.TOOLS_CONVERT_URL) INSTALL_ENV.TOOLS_CONVERT_URL = process.env.TOOLS_CONVERT_URL;
+
 /** Baut den Katalog frisch aus der Platte; version = sha256 über alle Dateien. */
 async function buildCatalog() {
   const scripts = (await loadLayered(ROOTS)).sort((a, b) =>
@@ -77,7 +85,7 @@ async function buildCatalog() {
     dirs.set(dir, s.dir);
   }
   scriptDirs = dirs;
-  return { version: hash.digest("hex"), scripts: entries };
+  return { version: hash.digest("hex"), scripts: entries, env: INSTALL_ENV };
 }
 
 /** Höchste mtime im Script-Baum — billiger Änderungs-Indikator (kein read+hash). */

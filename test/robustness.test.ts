@@ -3,7 +3,7 @@
  * Lauf:  node node_modules/tsx/dist/cli.mjs test/robustness.test.ts
  */
 import { strict as assert } from "node:assert";
-import { mkdir, writeFile, readdir, utimes, chmod } from "node:fs/promises";
+import { mkdir, writeFile, readdir, readFile, utimes, chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -35,6 +35,14 @@ assert.ok(Date.now() - t0 < 2000, "vor sleep-Ende abgebrochen");
 await writeFile(exe, "#!/usr/bin/env bash\nsleep 1\n");
 const slow = await executeScript({ dir: d, execPath: exe, manifest: { name: "t", timeout_ms: 3000 } } as any, {}, await ensureRun());
 assert.equal(slow.status, "ok", "timeout_ms im Manifest verlaengert das Limit");
+
+// Settings der Installation (aus dem Katalog) erreichen das Script, obwohl sie nicht
+// in der Env-Whitelist stehen — sonst weiß ein Script nie, wo seine Installation steht.
+await writeFile(exe, "#!/usr/bin/env bash\nprintf '%s' \"${TOOLS_DEMO:-}\" > \"$TOOLS_RUN_DIR/out\"\n");
+const ie = await executeScript(
+  { dir: d, execPath: exe, manifest: { name: "t" } } as any, {}, await ensureRun(), { TOOLS_DEMO: "aus-dem-katalog" }
+);
+assert.equal(await readFile(join(ie.run_dir, "out"), "utf8"), "aus-dem-katalog", "installEnv landet in der Script-Umgebung");
 
 console.log("ok: robustness self-checks passed");
 

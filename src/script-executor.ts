@@ -38,10 +38,14 @@ export interface ExecResult {
 export async function executeScript(
   script: LoadedScript,
   inputs: Record<string, unknown>,
-  run: RunContext
+  run: RunContext,
+  installEnv: Record<string, string> = {}
 ): Promise<ExecResult> {
   const env: NodeJS.ProcessEnv = {
     ...baseEnv(),
+    // Kommt aus dem Katalog der Installation, nicht aus der Client-Umgebung — deshalb
+    // bewusst außerhalb der Whitelist und mit Vorrang vor geerbten Werten.
+    ...installEnv,
     TOOLS_RUN_DIR: run.dir,
     TOOLS_RUN_ID: run.runId,
     TOOLS_INPUTS_JSON: JSON.stringify(inputs),

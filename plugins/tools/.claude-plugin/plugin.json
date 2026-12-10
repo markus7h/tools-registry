@@ -1,16 +1,29 @@
 {
   "name": "tools",
   "description": "tools-registry Script-Runner (stdio, Auth mit dem ai-rem-Gerätetoken) + Skill tools-registry (Tool-Katalog als Trigger)",
-  "version": "1.6.5",
-  "author": { "name": "Markus" },
+  "version": "1.6.6",
+  "author": {
+    "name": "Markus"
+  },
   "userConfig": {
-    "registry_url": { "type": "string", "title": "TOOLS_REGISTRY_URL", "description": "URL des Registry-Servers" }
+    "registry_url": {
+      "type": "string",
+      "title": "TOOLS_REGISTRY_URL",
+      "description": "URL des Registry-Servers"
+    }
   },
   "mcpServers": {
     "tools": {
       "command": "/bin/sh",
-      "args": ["-c", "cd \"$HOME\" && export AI_REM_TOKEN=\"$(ai-rem token)\" && exec \"$0\" \"$@\"", "node", "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
-      "env": { "TOOLS_REGISTRY_URL": "${user_config.registry_url}" }
+      "args": [
+        "-c",
+        "cd \"$HOME\" && export AI_REM_TOKEN=\"$(ai-rem token)\" && exec \"$0\" \"$@\"",
+        "node",
+        "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"
+      ],
+      "env": {
+        "TOOLS_REGISTRY_URL": "${user_config.registry_url}"
+      }
     }
   }
 }
