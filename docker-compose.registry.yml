@@ -18,6 +18,9 @@ services:
       - HOST=0.0.0.0
       - TOOLS_REGISTRY_TOKEN=${TOOLS_REGISTRY_TOKEN:-}
       - AI_REM_VERIFY_URL=${AI_REM_VERIFY_URL:-}
+      # Setting DIESER Installation: Adresse des hiesigen Konvertier-Dienstes. Kommt über
+      # den Katalog bei jedem Client an (ein Setting je Installation, nicht je Client).
+      - TOOLS_CONVERT_URL=${TOOLS_CONVERT_URL-}
     healthcheck:
       test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3457/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))\""]
       interval: 30s

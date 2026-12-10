@@ -77,7 +77,7 @@ function registerScript(script: LoadedScript): void {
       const run = await ensureRun(typeof runIdArg === "string" ? runIdArg : undefined);
       // Immer das aktuell registrierte Script verwenden (kann nach Reload getauscht sein).
       const current = scriptsByName.get(manifest.name) ?? script;
-      const result = await executeScript(current, inputs, run);
+      const result = await executeScript(current, inputs, run, installEnv);
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         isError: result.status === "error",
@@ -125,12 +125,15 @@ function applyScripts(fresh: LoadedScript[]): void {
 }
 
 let lastVersion: string | null = null;
+/** Settings der Installation aus dem Katalog; leer im lokalen Modus ohne Registry. */
+let installEnv: Record<string, string> = {};
 
 /** Holt frischen Script-Stand aus Registry (mit Cache-Sync) oder lokalem Dir. */
 async function loadFresh(): Promise<LoadedScript[] | null> {
   if (REGISTRY_URL) {
     const cat = await fetchCatalog(REGISTRY_URL, lastVersion);
     if (cat === NOT_MODIFIED || cat.version === lastVersion) return null; // unverändert (304 oder gleicher Hash)
+    installEnv = cat.env ?? {};
     await syncToCache(REGISTRY_URL, cat, CACHE_DIR);
     lastVersion = cat.version;
     return await loadScripts(CACHE_DIR);

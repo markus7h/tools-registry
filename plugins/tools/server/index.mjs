@@ -37384,9 +37384,12 @@ function baseEnv() {
   }
   return out;
 }
-async function executeScript(script, inputs, run) {
+async function executeScript(script, inputs, run, installEnv2 = {}) {
   const env = {
     ...baseEnv(),
+    // Kommt aus dem Katalog der Installation, nicht aus der Client-Umgebung — deshalb
+    // bewusst außerhalb der Whitelist und mit Vorrang vor geerbten Werten.
+    ...installEnv2,
     TOOLS_RUN_DIR: run.dir,
     TOOLS_RUN_ID: run.runId,
     TOOLS_INPUTS_JSON: JSON.stringify(inputs)
@@ -37664,7 +37667,7 @@ function registerScript(script) {
       const { run_id: runIdArg, ...inputs } = args;
       const run = await ensureRun(typeof runIdArg === "string" ? runIdArg : void 0);
       const current = scriptsByName.get(manifest.name) ?? script;
-      const result = await executeScript(current, inputs, run);
+      const result = await executeScript(current, inputs, run, installEnv);
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         isError: result.status === "error"
@@ -37705,10 +37708,12 @@ function applyScripts(fresh) {
   }
 }
 var lastVersion = null;
+var installEnv = {};
 async function loadFresh() {
   if (REGISTRY_URL) {
     const cat = await fetchCatalog(REGISTRY_URL, lastVersion);
     if (cat === NOT_MODIFIED || cat.version === lastVersion) return null;
+    installEnv = cat.env ?? {};
     await syncToCache(REGISTRY_URL, cat, CACHE_DIR);
     lastVersion = cat.version;
     return await loadScripts(CACHE_DIR);
