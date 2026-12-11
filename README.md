@@ -233,7 +233,17 @@ lokaler Modelle ungültig, und jede neue Nachricht las die komplette Session neu
 `tools_hook_install` (kind `hooks` oder `all`, `mode=apply`) kopiert `tool-discovery.sh`
 an den **stabilen Pfad** `~/.claude/hooks/tool-discovery.sh` und das opencode-Pendant
 nach `~/.config/opencode/plugin/tool-discovery.ts` — so hängt `settings.json` nicht mehr
-am Repo-Checkout-Pfad (`/Volumes` vs `/home`, Repo-Umbenennungen).
+am Repo-Checkout-Pfad (`/Volumes` vs `/home`, Repo-Umbenennungen). Jedes `assets/hooks/*.ts`
+landet so als opencode-Plugin in `~/.config/opencode/plugin/`.
+
+### Idle-Compaction für opencode
+
+`assets/hooks/idle-compact.ts` bildet Claude Codes eingebautes `idleCompaction` nach:
+60 Minuten nach dem letzten Turn wird die Session kompaktiert, wenn der Kontext
+mindestens 60 % des Modellfensters belegt (`limit.context` des Modells). Der Cache ist dann
+ohnehin kalt; die Zusammenfassung spart beim nächsten Prompt das Neu-Einlesen der ganzen
+History. `IDLE_COMPACT_MIN` und `IDLE_COMPACT_PCT` ändern die Werte, `0` schaltet ab.
+Läuft ein Turn oder wartet ein neuer Prompt, passiert nichts. Nur opencode 2.x.
 
 Die Quelldateien dafür liegen in `assets/hooks/` (wie agents und skills), nicht im
 Repo-Root: aus der Registry läuft das Script aus dem Plugin-Cache, wo es keinen

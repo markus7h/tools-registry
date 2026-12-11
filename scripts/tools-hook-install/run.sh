@@ -69,9 +69,12 @@ if want hooks; then
   fi
   # opencode: die Datei in ~/.config/opencode/plugin/ IST die Registrierung —
   # opencode lädt den Ordner automatisch, kein Config-Eintrag und kein Neustart.
-  if [[ -f "$HOOKS_SRC/tool-discovery.ts" ]]; then
-    process_file "$HOOKS_SRC/tool-discovery.ts" "$OPENCODE_PLUGIN_DST/tool-discovery.ts" "plugin/tool-discovery.ts"
-  fi
+  # Jedes assets/hooks/*.ts ist ein opencode-Plugin (tool-discovery, idle-compact …).
+  for src in "$HOOKS_SRC"/*.ts; do
+    [[ -f "$src" ]] || continue
+    name="$(basename "$src")"
+    process_file "$src" "$OPENCODE_PLUGIN_DST/$name" "plugin/$name"
+  done
 fi
 
 # opencode-TUI-Plugins (z.B. ponytail-footer): je ein Ordner nach ~/.config/opencode/<name>/.
