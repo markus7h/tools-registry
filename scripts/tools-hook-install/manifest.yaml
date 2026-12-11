@@ -4,8 +4,8 @@ description: >
   Claude Code und opencode aus der tools-registry-Registry. Agents ->
   ~/.claude/agents/<name>.md, Skills -> ~/.claude/skills/<name>/, Hooks ->
   ~/.claude/hooks/ (tool-discovery.sh an stabilen Pfad) plus das
-  opencode-Pendant assets/hooks/tool-discovery.ts ->
-  ~/.config/opencode/plugin/tool-discovery.ts, dazu opencode-TUI-Plugins aus
+  opencode-Plugins assets/hooks/*.ts (tool-discovery, idle-compact) ->
+  ~/.config/opencode/plugin/<name>.ts, dazu opencode-TUI-Plugins aus
   assets/opencode-tui/<name>/ -> ~/.config/opencode/<name>/ (z.B. ponytail-footer:
   zeigt den ponytail-Modus im opencode-Prompt-Footer). mode=check zeigt nur Abweichungen,
   mode=apply schreibt die Dateien. kind filtert auf agents, skills, hooks oder tui
