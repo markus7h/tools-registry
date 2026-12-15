@@ -307,7 +307,21 @@ sie starten die stdio-Wrapper der ai-rem-CLI (`ai-rem mcp-proxy`, `ai-rem vault-
 Geräte-Token (OS-Keychain) und Vault-Zugang (`/api/client-config`) selbst auflösen.
 Voraussetzungen: ai-rem ≥ 1.7.0 (`ai-rem install` bzw. `ai-rem update`), Geräte-Token im
 Keychain (Kopplung oder `ai-rem token --store`) und `~/.local/bin` im `PATH` (dort liegt der
-`ai-rem`-Shim; Plugin-Manifeste expandieren `~`/`${HOME}` nicht, daher `command: "ai-rem"`).
+`ai-rem`-Shim; Plugin-Manifeste expandieren `~`/`${HOME}` nicht).
+
+**Start über `/bin/sh`:** Alle Plugins starten mit `/bin/sh -c 'cd "$HOME" && exec "$0" "$@"' …`.
+Claude Code startet stdio-Server mit dem Projektordner als cwd; liegt der auf einem SMB-Share,
+dauerte der Start ~28 s und lief in den Connect-Timeout (#34). Die Shell wechselt vorher nach
+`$HOME`; bei `tools` setzt sie zusätzlich `AI_REM_TOKEN`.
+
+**Windows:** Claude Code führt stdio-Server dort über `cmd.exe` aus, und `cmd` löst `/bin/sh` als
+`<Laufwerk>:\bin\sh` auf. Fehlt die Datei, scheitert jedes Plugin sofort mit `CONNECTION_CLOSED`
+(MCP-Log: „Das System kann den angegebenen Pfad nicht finden“). Das ai-rem-Setup legt ab
+**ai-rem 1.24.0** `%SystemDrive%\bin\sh.cmd` an (Weiterleitung an das `sh.exe` von Git for
+Windows) und den POSIX-Shim `~/.local/bin/ai-rem`, weil `sh` die `ai-rem.cmd` nicht per `exec`
+starten kann (markus7h/ai-rem#287). Voraussetzung ist Git for Windows. `cmd` löst `/bin/sh`
+relativ zum Laufwerk des Projektordners auf: Projekte auf einem anderen Laufwerk brauchen dort
+ebenfalls `\bin\sh.cmd`.
 
 ```bash
 claude plugin install ai-rem@tools-registry --scope user      # ohne --config
