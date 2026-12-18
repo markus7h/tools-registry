@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { injectBlocks, promptSuffix, renderBlocks } from "./tool-discovery.ts"
+import plugin, { injectBlocks, promptSuffix, renderBlocks } from "./tool-discovery.ts"
 
 const long = "x".repeat(300)
 
@@ -69,4 +69,17 @@ test("injectBlocks: Block nur an seine User-Nachricht, String- und Part-Content"
   assert.equal(msgs[1].content, "antwort", "Assistant bleibt unberuehrt")
   assert.equal(msgs[2].content, "noch was\n\n<b2/>")
   assert.equal(msgs[3].content, "ohne block")
+})
+
+test("Compaction bekommt denselben System-Teil und dieselben Bloecke wie der Model-Call", async () => {
+  const hooks = {}
+  await plugin.setup({ location: { directory: "/tmp" }, session: { hook: async (name, fn) => { hooks[name] = fn; return { dispose() {} } } } })
+  assert.ok(hooks.context && hooks.compaction, "context und compaction registriert")
+  const run = (name) => {
+    const ev = { sessionID: "ses_test", system: [], messages: [] }
+    hooks[name](ev)
+    return JSON.stringify(ev)
+  }
+  assert.equal(run("compaction"), run("context"))
+  assert.match(run("compaction"), /<tools-first>/)
 })

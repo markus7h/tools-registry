@@ -227,6 +227,9 @@ ihn, in der Session-History und der TUI erscheint er nicht. Grund: Der System-Pr
 steht vor der ganzen History. Ein pro Prompt wechselnder Block dort machte den KV-Cache
 lokaler Modelle ungültig, und jede neue Nachricht las die komplette Session neu ein
 (200k Token = 3–5 min auf mystudio). Fest an der Nachricht bleibt der Prefix stabil.
+Derselbe Handler hängt auch an `session.hook("compaction")`: Die Zusammenfassung schickt
+dieselbe History, und ohne `<tools-first>` und die Nachrichten-Blöcke wich ihr Prompt nach
+wenigen tausend Token ab (mystudio 18.12.: 159k Token neu eingelesen, 153 s).
 
 ### Ausrollen & Registrieren
 
