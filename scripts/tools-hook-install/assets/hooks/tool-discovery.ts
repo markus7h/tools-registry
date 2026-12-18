@@ -18,7 +18,8 @@
  *                             der eine /discover-Roundtrip. Die wechselnden Blöcke
  *                             (Treffer, Routinen, Kontext) werden je messageID
  *                             gemerkt (Speicher + ~/.cache/ai-rem/opencode-discovery).
- *   session hook "context"  → läuft bei jedem Model-Call; setzt die feste
+ *   session hook "context"  → läuft bei jedem Model-Call (und als "compaction" bei
+ *                             der Zusammenfassung, gleicher Prefix); setzt die feste
  *                             <tools-first>-Regel in event.system und hängt jeden
  *                             gemerkten Block an SEINE User-Nachricht in
  *                             event.messages. Nur im Model-Call: nichts davon wird
@@ -288,7 +289,7 @@ async function setup(ctx: any): Promise<() => void> {
     }
   })
 
-  const unregister = await ctx.session.hook("context", (event: any) => {
+  const addContext = (event: any) => {
     try {
       const sid: string | undefined = event?.sessionID
       const system = sid ? sessions.get(sid)?.system ?? TOOLS_FIRST : undefined
@@ -297,10 +298,17 @@ async function setup(ctx: any): Promise<() => void> {
     } catch {
       // Hook-Ausnahme darf den Model-Call nicht kippen.
     }
-  })
+  }
+  const unregister = await ctx.session.hook("context", addContext)
+  // Die Zusammenfassung (Compaction) schickt dieselbe History. Ohne denselben
+  // System-Teil und dieselben Nachrichten-Bloecke weicht ihr Prompt nach ein paar
+  // tausend Token ab und das lokale Modell liest die ganze Session neu ein
+  // (mystudio 18.12.: 159k Token, 153 s, parallel zur laufenden Session).
+  const unregisterCompaction = await ctx.session.hook("compaction", addContext)
 
   return () => {
     void unregister?.dispose?.()
+    void unregisterCompaction?.dispose?.()
     sessions.clear()
   }
 }
