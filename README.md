@@ -322,11 +322,14 @@ liest den Token des Dienstes aus dem Keychain (Konto `svc-<name>`). Voraussetzun
 ≥ 1.12.0; einmalig pro Gerät koppeln:
 
 ```bash
-ai-rem svc pair doc-graph --url https://docgraph.lan        # Freigabe im Browser
-ai-rem svc pair case-assist --url https://case-assist.lan
+ai-rem svc pair doc-graph --url https://case-assist.lan/ca/privat/mcp/doc-graph   # Freigabe im Browser
+ai-rem svc pair case-assist --url https://case-assist.lan/ca/privat/mcp/case-assist
 ```
 
-`userConfig.url` ist die https-Basis ohne `/mcp`.
+`userConfig.url` ist die https-Basis ohne `/mcp`. Die URL ist mandantenbezogen
+(`https://{domain}/ca/{mandant}/mcp/{dienst}`); das Token stellt die Control Plane von
+case-assist-saas aus (`control-plane --token <mandant> --role <rolle>`) und wird mit
+`ai-rem svc token <dienst> --store --url <url>` im Keychain abgelegt.
 
 **Migration von 1.x:** alte `userConfig`-Werte (`url`, `token`, `dist`) unter `pluginConfigs`
 in `~/.claude/settings.json` löschen (der Token stand dort im Klartext) und das alte Token

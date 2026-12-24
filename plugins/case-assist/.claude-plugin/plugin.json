@@ -1,7 +1,7 @@
 {
   "name": "case-assist",
   "description": "case-assist — fallgetriebene Subsumtionsassistenz (stdio-Proxy, Token im OS-Keychain; ai-rem ≥ 1.12, vorher `ai-rem svc pair case-assist`). Server ruft nie ein LLM: Client extrahiert selbst (extraction_prompt → submit_case).",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": {
     "name": "Markus"
   },
@@ -10,7 +10,7 @@
       "type": "string",
       "title": "case-assist URL",
       "description": "Basis-URL des case-assist-Servers (https, ohne /mcp)",
-      "default": "https://case-assist.lan"
+      "default": "https://case-assist.lan/ca/privat/mcp/case-assist"
     }
   },
   "mcpServers": {
