@@ -1,7 +1,7 @@
 {
   "name": "doc-graph",
   "description": "Doc-Graph — Paperless-Dokumentgraph (stdio-Proxy, Token im OS-Keychain; ai-rem ≥ 1.12, vorher `ai-rem svc pair doc-graph`)",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": {
     "name": "Markus"
   },
@@ -10,7 +10,7 @@
       "type": "string",
       "title": "doc-graph URL",
       "description": "Basis-URL des doc-graph-Servers (https, ohne /mcp)",
-      "default": "https://docgraph.lan"
+      "default": "https://case-assist.lan/ca/privat/mcp/doc-graph"
     }
   },
   "mcpServers": {
