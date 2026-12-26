@@ -61,7 +61,7 @@ run.sh = curl-Wrapper   --POST Datei-->    tools-convert (Docker)
 Der Dienst ist Teil von `docker-compose.registry.yml` und wird mit `./deploy-registry.sh`
 ausgerollt (siehe [Deployment](#deployment--konfiguration)). Releases pushen ihn als
 `magic3arkus/tools-convert` neben `magic3arkus/tools-registry` nach Docker Hub.
-Alte Tags beider Images löscht die CI danach; behalten werden `latest`, die aktuelle Version, bis zu drei ältere Patches derselben Minor-Serie und die höchste Version der vorherigen. Manuell, ohne Build: `gh workflow run docker-publish.yml --ref main`.
+Alte Tags beider Images löscht die CI danach; behalten werden `latest`, die aktuelle Version, deren Vorgänger-Patch und der neueste Patch der letzten drei Minor-Serien. Manuell, ohne Build: `gh workflow run docker-publish.yml --ref main`.
 Endpoint: `http://<host>:3459` (Host-Port; 3458 = mykeyvault-mcp auf mystorage).
 
 ## Ein Script anlegen
